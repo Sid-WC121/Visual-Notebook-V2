@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "visual-notebook"
+version = "0.1.0"
+description = "No-code interactive data exploration tool (Polars + Bokeh)."
+requires-python = ">=3.11"
+dependencies = [
+    "polars>=1.0",
+    "bokeh>=3.4",
+    "folium>=0.17",
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+]
+
+[project.scripts]
+visual-notebook = "visual_notebook.ui.app:main"
+
+[tool.setuptools.packages.find]
+include = ["visual_notebook*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
