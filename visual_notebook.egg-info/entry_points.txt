@@ -1,2 +1,0 @@
-[console_scripts]
-visual-notebook = visual_notebook.ui.app:main

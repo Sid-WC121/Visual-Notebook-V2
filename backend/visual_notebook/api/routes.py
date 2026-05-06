@@ -1,0 +1,185 @@
+"""HTTP routes. All return JSON; only `/export` returns a CSV stream.
+
+Each route is a thin shell over `Controller`. Validation is done by
+Pydantic on inputs; outputs are serialised by FastAPI via the response
+model. Errors go to a single `HTTPException` raise so the frontend can
+render them in its toast component.
+"""
+
+from __future__ import annotations
+
+import io
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
+
+from visual_notebook.api.deps import Session, get_session
+from visual_notebook.api.schemas import (
+    BranchRequest,
+    ColumnStatsResponse,
+    ExecuteRequest,
+    ExecuteResponse,
+    GotoRequest,
+    HistoryResponse,
+    OperationsCatalog,
+    PreviewResponse,
+    SchemaResponse,
+    SessionInfo,
+    UploadResponse,
+)
+from visual_notebook.data.schema import column_stats, schema_with_dtypes
+from visual_notebook.domain.operations import operations_catalog
+
+router = APIRouter(prefix="/api")
+
+
+# ── session ────────────────────────────────────────────────────────────
+
+@router.get("/session", response_model=SessionInfo)
+def get_session_info(sess: Session = Depends(get_session)) -> SessionInfo:
+    return SessionInfo(
+        session_id=sess.id,
+        has_data=sess.controller.has_data,
+        dataset_name=sess.controller.dataset_name,
+        last_error=sess.controller.last_error,
+    )
+
+
+@router.post("/reset")
+def reset(sess: Session = Depends(get_session)) -> dict:
+    sess.controller.reset()
+    return {"ok": True}
+
+
+# ── upload ─────────────────────────────────────────────────────────────
+
+@router.post("/upload", response_model=UploadResponse)
+async def upload(
+    file: UploadFile = File(...),
+    sess: Session = Depends(get_session),
+) -> UploadResponse:
+    content = await file.read()
+    sess.controller.load_dataset(file.filename or "uploaded", content)
+    if sess.controller.last_error:
+        raise HTTPException(status_code=400, detail=sess.controller.last_error)
+    history = sess.controller.history
+    assert history is not None
+    return UploadResponse(
+        session_id=sess.id,
+        dataset_name=sess.controller.dataset_name or "",
+        rows=history.current.count,
+    )
+
+
+# ── schema / preview / stats ───────────────────────────────────────────
+
+def _require_history(sess: Session):
+    if not sess.controller.has_data:
+        raise HTTPException(status_code=400, detail="No dataset loaded.")
+    return sess.controller.history  # type: ignore[return-value]
+
+
+@router.get("/schema", response_model=SchemaResponse)
+def schema(sess: Session = Depends(get_session)) -> SchemaResponse:
+    history = _require_history(sess)
+    return SchemaResponse(columns=schema_with_dtypes(history.current.lf))
+
+
+@router.get("/preview", response_model=PreviewResponse)
+def preview(n: int = 50, sess: Session = Depends(get_session)) -> PreviewResponse:
+    history = _require_history(sess)
+    payload = sess.controller.preview(n=n)
+    return PreviewResponse(
+        columns=payload["columns"],
+        rows=payload["rows"],
+        total=history.current.count,
+        shown=len(payload["rows"]),
+    )
+
+
+@router.get("/column-stats", response_model=ColumnStatsResponse)
+def get_column_stats(
+    column: str, sess: Session = Depends(get_session)
+) -> ColumnStatsResponse:
+    history = _require_history(sess)
+    try:
+        stats = column_stats(history.current.lf, column)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return ColumnStatsResponse(
+        column=stats.column,
+        column_type=stats.column_type.value,
+        null_count=stats.null_count,
+        min=stats.min,
+        max=stats.max,
+        distinct_values=list(stats.distinct_values) if stats.distinct_values else None,
+        distinct_truncated=stats.distinct_truncated,
+    )
+
+
+# ── operations catalog + execute / goto / branch ───────────────────────
+
+@router.get("/operations", response_model=OperationsCatalog)
+def list_operations() -> OperationsCatalog:
+    return OperationsCatalog(operations=operations_catalog())  # type: ignore[arg-type]
+
+
+@router.post("/execute", response_model=ExecuteResponse)
+def execute(
+    req: ExecuteRequest, sess: Session = Depends(get_session)
+) -> ExecuteResponse:
+    if not sess.controller.has_data:
+        raise HTTPException(status_code=400, detail="No dataset loaded.")
+    try:
+        result = sess.controller.execute(req.op_id, req.params)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=str(exc))
+    return ExecuteResponse(**result)
+
+
+@router.post("/goto")
+def goto(req: GotoRequest, sess: Session = Depends(get_session)) -> dict:
+    if not sess.controller.has_data:
+        raise HTTPException(status_code=400, detail="No dataset loaded.")
+    try:
+        sess.controller.goto(req.state_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return {"current_id": req.state_id}
+
+
+@router.post("/branch", response_model=ExecuteResponse)
+def branch(req: BranchRequest, sess: Session = Depends(get_session)) -> ExecuteResponse:
+    if not sess.controller.has_data:
+        raise HTTPException(status_code=400, detail="No dataset loaded.")
+    try:
+        result = sess.controller.branch_from(req.state_id, req.op_id, req.params)
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return ExecuteResponse(kind="data", **result)
+
+
+@router.get("/history", response_model=HistoryResponse)
+def history_payload(sess: Session = Depends(get_session)) -> HistoryResponse:
+    if not sess.controller.has_data:
+        raise HTTPException(status_code=400, detail="No dataset loaded.")
+    return HistoryResponse(**sess.controller.history_payload())
+
+
+# ── export ─────────────────────────────────────────────────────────────
+
+@router.get("/export")
+def export(sess: Session = Depends(get_session)):
+    if not sess.controller.has_data:
+        raise HTTPException(status_code=400, detail="No dataset loaded.")
+    data = sess.controller.export_csv()
+    name = (sess.controller.dataset_name or "export") + ".csv"
+    return StreamingResponse(
+        io.BytesIO(data),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
