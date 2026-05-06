@@ -234,8 +234,12 @@ OPERATIONS: list[Operation] = [
         ParamSpec("n", "int", "N", default=10),
     ], bar_topn),
     Operation("viz_heatmap", "Heatmap", "Visualize", "viz", [
-        ParamSpec("x", "column_categorical", "X"),
-        ParamSpec("y", "column_categorical", "Y"),
+        ParamSpec("x", "column", "X (any)"),
+        ParamSpec("y", "column", "Y (any)"),
+        ParamSpec("value", "column_numeric_optional", "Value (optional)"),
+        ParamSpec("agg", "enum", "Aggregation",
+                  options=["count", "mean", "sum", "min", "max"], default="count"),
+        ParamSpec("bins", "int", "Bins (numeric / temporal axes)", default=10),
     ], heatmap),
     Operation("viz_map", "Map (lat / lon)", "Visualize", "viz", [
         ParamSpec("lat", "column_numeric", "Latitude"),

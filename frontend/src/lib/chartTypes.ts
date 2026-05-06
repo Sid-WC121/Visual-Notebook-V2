@@ -65,11 +65,16 @@ export const CHART_TYPES: ChartType[] = [
     id: "viz_heatmap",
     label: "Heatmap",
     icon: "▦",
+    // x/y accept any column type — numeric axes get binned automatically.
+    // For metric heatmaps (mean of a value column), use Visualize ▾ → Heatmap
+    // from the menu instead.
     slots: [
-      { name: "x", label: "X (categorical)", accepts: "categorical" },
-      { name: "y", label: "Y (categorical)", accepts: "categorical" },
+      { name: "x", label: "X", accepts: "any" },
+      { name: "y", label: "Y", accepts: "any" },
     ],
-    extras: [],
+    extras: [
+      { name: "bins", label: "Bins (numeric)", default: 10, min: 2, max: 50 },
+    ],
   },
   {
     id: "viz_map",
@@ -83,10 +88,3 @@ export const CHART_TYPES: ChartType[] = [
   },
 ];
 
-export const TYPE_COLORS: Record<string, string> = {
-  numeric: "bg-accent/15 text-accentl border-accent/25",
-  categorical: "bg-success/15 text-emerald-300 border-success/25",
-  temporal: "bg-warn/15 text-amber-300 border-warn/25",
-  boolean: "bg-pink/15 text-pink-300 border-pink/25",
-  other: "bg-border text-textdim border-border2",
-};

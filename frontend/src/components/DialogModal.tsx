@@ -5,19 +5,9 @@ import type { ColumnType, ParamSpec } from "@/api/types";
 import { useUIStore } from "@/store/ui";
 
 /**
- * Auto-generated form for an `Operation`. The shape is driven by
- * `op.params` (a list of `ParamSpec`s); each kind maps to a widget:
- *
- *   column / column_numeric / column_categorical / column_temporal → <select>
- *   value_from_column                                              → <select> (populated from column stats)
- *   multi_values_from_column                                        → <select multiple>
- *   enum                                                            → <select>
- *   number / int                                                    → <input type="number">
- *   text                                                            → <input type="text">
- *
- * When the op declares a `column`-shaped param, we fetch its stats and
- * use them to (a) pre-fill `min/max` for filter_range, (b) populate the
- * options list for `value_from_column` / `multi_values_from_column`.
+ * Auto-generated form for an `Operation`. Driven by `op.params`. Each
+ * `ParamSpec.kind` maps to a widget; `value_from_column` /
+ * `multi_values_from_column` populate from the chosen column's stats.
  */
 export function DialogModal() {
   const op = useUIStore((s) => s.dialogOp);
@@ -27,10 +17,8 @@ export function DialogModal() {
   const execute = useExecute();
   const { data: schema } = useSchema(true);
 
-  // local form state, keyed by ParamSpec.name
   const [values, setValues] = useState<Record<string, unknown>>({});
 
-  // Reset form when the open op changes; pre-fill defaults.
   useEffect(() => {
     if (!op) return;
     const init: Record<string, unknown> = {};
@@ -42,14 +30,12 @@ export function DialogModal() {
     setValues(init);
   }, [op]);
 
-  // Track currently-chosen column to auto-fill dependent fields.
   const columnParamName = op?.params.find((p) =>
     p.kind.startsWith("column")
   )?.name;
   const chosenColumn = (columnParamName ? values[columnParamName] : "") as string;
   const colStats = useColumnStats(chosenColumn || null, !!chosenColumn);
 
-  // Apply derived auto-fills when column stats arrive.
   useEffect(() => {
     if (!op || !colStats.data) return;
     setValues((prev) => {
@@ -87,13 +73,12 @@ export function DialogModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6
-                    bg-black/60 backdrop-blur-sm" onClick={close}>
+                    bg-slate-900/30 backdrop-blur-[2px]" onClick={close}>
       <div
-        className="w-full max-w-md bg-panel2 border border-border border-l-[3px]
-                   border-l-accent rounded-[10px] shadow-pop p-5"
+        className="w-full max-w-md bg-panel border border-border rounded-lg shadow-pop p-5"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="text-[15px] font-semibold mb-4">{op.label}</h3>
+        <h3 className="text-[15px] font-semibold mb-4 text-text">{op.label}</h3>
 
         {op.params.length === 0 ? (
           <p className="text-textdim text-[13px] mb-4">No parameters required.</p>
@@ -111,9 +96,7 @@ export function DialogModal() {
                 }
               />
             ))}
-            {chosenColumn && colStats.data && (
-              <Hint stats={colStats.data} />
-            )}
+            {chosenColumn && colStats.data && <Hint stats={colStats.data} />}
           </div>
         )}
 
@@ -121,7 +104,7 @@ export function DialogModal() {
           <button
             onClick={close}
             className="px-4 py-1.5 rounded-md text-[13px] bg-panel border border-border
-                       hover:bg-panel3 hover:border-border2 transition-colors text-text"
+                       hover:bg-panel2 hover:border-border2 transition-colors text-text"
           >
             Cancel
           </button>
@@ -129,9 +112,8 @@ export function DialogModal() {
             onClick={onApply}
             disabled={execute.isPending}
             className="px-4 py-1.5 rounded-md text-[13px] font-medium
-                       bg-gradient-to-b from-accent to-[#4f46e5] border border-[#4f46e5]
-                       text-white shadow-[0_2px_8px_rgba(99,102,241,0.25)]
-                       hover:from-[#6d70f3] hover:to-[#5953e8]
+                       bg-accent border border-accent text-white
+                       hover:bg-indigo-700 hover:border-indigo-700 transition-colors
                        disabled:opacity-50"
           >
             {execute.isPending ? "Applying…" : "Apply"}
@@ -157,12 +139,18 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
     </label>
   );
 
-  // ── column selectors ─────────────────────────────────────────────
-  if (spec.kind === "column" || spec.kind.startsWith("column_")) {
+  if (
+    spec.kind === "column"
+    || spec.kind === "column_numeric"
+    || spec.kind === "column_categorical"
+    || spec.kind === "column_temporal"
+    || spec.kind === "column_numeric_optional"
+  ) {
+    const optional = spec.kind === "column_numeric_optional";
     const filter = (t: ColumnType) =>
       spec.kind === "column"
         ? true
-        : spec.kind === "column_numeric"
+        : spec.kind === "column_numeric" || spec.kind === "column_numeric_optional"
         ? t === "numeric"
         : spec.kind === "column_categorical"
         ? t === "categorical" || t === "boolean"
@@ -178,7 +166,11 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
           onChange={(e) => onChange(e.target.value)}
           className={inputCls}
         >
-          <option value="" disabled>—</option>
+          {optional ? (
+            <option value="">— none (count rows) —</option>
+          ) : (
+            <option value="" disabled>—</option>
+          )}
           {opts.map((c) => (
             <option key={c.name} value={c.name}>{c.name}</option>
           ))}
@@ -187,7 +179,6 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
     );
   }
 
-  // ── value derived from column ─────────────────────────────────────
   if (spec.kind === "value_from_column") {
     const distincts = colStats?.distinct_values ?? [];
     return (
@@ -230,7 +221,6 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
     );
   }
 
-  // ── enum ─────────────────────────────────────────────────────────
   if (spec.kind === "enum") {
     return (
       <div className="flex flex-col gap-1.5">
@@ -248,7 +238,6 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
     );
   }
 
-  // ── number / int ─────────────────────────────────────────────────
   if (spec.kind === "number" || spec.kind === "int") {
     return (
       <div className="flex flex-col gap-1.5">
@@ -264,7 +253,6 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
     );
   }
 
-  // ── text fallback ────────────────────────────────────────────────
   return (
     <div className="flex flex-col gap-1.5">
       {labelEl}
@@ -279,8 +267,16 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
 }
 
 const inputCls =
-  "bg-bg text-text border border-border rounded-md text-[13px] px-2.5 py-2 " +
+  "bg-panel text-text border border-border rounded-md text-[13px] px-2.5 py-2 " +
   "focus:outline-none focus:border-accent focus:shadow-glow";
+
+const PILL_BG: Record<string, string> = {
+  numeric: "bg-indigo-50 text-indigo-700",
+  categorical: "bg-emerald-50 text-emerald-700",
+  temporal: "bg-amber-50 text-amber-700",
+  boolean: "bg-pink-50 text-pink-700",
+  other: "bg-panel3 text-textdim",
+};
 
 function Hint({
   stats,
@@ -288,23 +284,16 @@ function Hint({
   stats: { column_type: string; min?: unknown; max?: unknown;
            distinct_values?: unknown[] | null; null_count: number };
 }) {
-  const pillCls: Record<string, string> = {
-    numeric: "bg-accent/15 text-accentl",
-    categorical: "bg-success/15 text-emerald-300",
-    temporal: "bg-warn/15 text-amber-300",
-    boolean: "bg-pink/15 text-pink-300",
-    other: "bg-border text-textdim",
-  };
   return (
     <div className="text-[11.5px] text-textdim flex gap-2 flex-wrap items-center">
       <span className={`px-2 py-0.5 rounded-full text-[9px] uppercase tracking-wider font-bold
-                       ${pillCls[stats.column_type] ?? pillCls.other}`}>
+                       ${PILL_BG[stats.column_type] ?? PILL_BG.other}`}>
         {stats.column_type}
       </span>
       {(stats.column_type === "numeric" || stats.column_type === "temporal") &&
         stats.min !== undefined && stats.max !== undefined && (
           <span>
-            range <code className="font-mono bg-bg border border-border px-1.5 py-0.5 rounded">
+            range <code className="font-mono bg-panel2 border border-border px-1.5 py-0.5 rounded">
               {String(stats.min)} → {String(stats.max)}
             </code>
           </span>

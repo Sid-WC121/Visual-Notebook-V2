@@ -86,14 +86,19 @@ def schema(sess: Session = Depends(get_session)) -> SchemaResponse:
 
 
 @router.get("/preview", response_model=PreviewResponse)
-def preview(n: int = 50, sess: Session = Depends(get_session)) -> PreviewResponse:
+def preview(
+    n: int = 50,
+    offset: int = 0,
+    sess: Session = Depends(get_session),
+) -> PreviewResponse:
     history = _require_history(sess)
-    payload = sess.controller.preview(n=n)
+    payload = sess.controller.preview(n=n, offset=offset)
     return PreviewResponse(
         columns=payload["columns"],
         rows=payload["rows"],
         total=history.current.count,
         shown=len(payload["rows"]),
+        offset=payload["offset"],
     )
 
 

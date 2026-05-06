@@ -2,14 +2,9 @@ import { CircleMarker, MapContainer, TileLayer, useMap } from "react-leaflet";
 
 import type { MapPayload } from "@/api/types";
 
-interface Props {
-  payload: MapPayload;
-}
+interface Props { payload: MapPayload; }
 
-/**
- * Recenter the map when `payload.center` changes — Leaflet's
- * MapContainer caches the initial center and won't re-fly otherwise.
- */
+/** Recenter when payload.center changes. */
 function Recenter({ center }: { center: [number, number] }) {
   const map = useMap();
   map.setView(center, map.getZoom(), { animate: true });
@@ -19,7 +14,7 @@ function Recenter({ center }: { center: [number, number] }) {
 export function MapCanvas({ payload }: Props) {
   if (payload.error) {
     return (
-      <section className="bg-panel border border-border rounded-[10px] m-2 p-12 text-center
+      <section className="bg-panel border border-border rounded-lg m-2 p-12 text-center
                           shadow-card text-textdim">
         {payload.error}
       </section>
@@ -27,7 +22,7 @@ export function MapCanvas({ payload }: Props) {
   }
   if (!payload.center || payload.points.length === 0) {
     return (
-      <section className="bg-panel border border-border rounded-[10px] m-2 p-12 text-center
+      <section className="bg-panel border border-border rounded-lg m-2 p-12 text-center
                           shadow-card text-textmute">
         No coordinates to plot.
       </section>
@@ -35,7 +30,7 @@ export function MapCanvas({ payload }: Props) {
   }
 
   return (
-    <section className="bg-panel border border-border rounded-[10px] m-2
+    <section className="bg-panel border border-border rounded-lg m-2
                         shadow-card overflow-hidden" style={{ height: 520 }}>
       <MapContainer
         center={payload.center}
@@ -44,7 +39,7 @@ export function MapCanvas({ payload }: Props) {
         scrollWheelZoom
       >
         <TileLayer
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+          url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
           attribution='&copy; <a href="https://www.openstreetmap.org/">OSM</a>, &copy; <a href="https://carto.com/">CARTO</a>'
           subdomains="abcd"
         />
@@ -55,8 +50,8 @@ export function MapCanvas({ payload }: Props) {
             center={[lat, lon]}
             radius={3}
             pathOptions={{
-              color: "#818cf8",
-              fillColor: "#a5b4fc",
+              color: "#4f46e5",
+              fillColor: "#6366f1",
               fillOpacity: 0.7,
               weight: 1,
             }}

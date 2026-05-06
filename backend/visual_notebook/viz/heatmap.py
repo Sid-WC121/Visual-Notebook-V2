@@ -1,72 +1,224 @@
-"""2-D categorical heatmap (count of rows per (x, y) pair)."""
+"""2-D heatmap.
+
+Both axes accept *any* column type:
+  - numeric  → equal-width bins, label "<lo>–<hi>"
+  - temporal → equal-width time bins, label "<date> → <date>"
+  - other    → distinct categorical values
+
+Cell value is the count of rows in (x, y), or an aggregation
+(mean/sum/min/max) of an optional numeric `value` column.
+"""
 
 from __future__ import annotations
 
+from typing import Any
+
+import numpy as np
 import polars as pl
 
 from visual_notebook.viz._common import (
     HEATMAP_PALETTE,
+    SANS,
+    axis_name,
     axis_style,
     base_grid,
     base_tooltip,
+    fmt_count,
+    fmt_num,
     title,
 )
+
+DEFAULT_BINS = 10
 
 
 def heatmap(df: pl.DataFrame, params: dict) -> dict:
     x_col: str = params["x"]
     y_col: str = params["y"]
+    value_col: str | None = params.get("value") or None
+    agg: str = (params.get("agg") or "count").lower()
+    bins: int = max(2, int(params.get("bins") or DEFAULT_BINS))
 
-    grouped = (
-        df.group_by([x_col, y_col])
-          .agg(pl.len().alias("count"))
-    )
-    x_values = sorted({v for v in grouped.get_column(x_col).cast(pl.Utf8).to_list()})
-    y_values = sorted({v for v in grouped.get_column(y_col).cast(pl.Utf8).to_list()})
+    if agg != "count" and not value_col:
+        raise ValueError(
+            f"Aggregation '{agg}' requires a numeric Value column. "
+            "Use agg='count' to count rows instead."
+        )
 
-    x_index = {v: i for i, v in enumerate(x_values)}
-    y_index = {v: i for i, v in enumerate(y_values)}
+    schema = df.schema
+
+    x_labels, x_categories = _bin_column(df, x_col, schema[x_col], bins)
+    y_labels, y_categories = _bin_column(df, y_col, schema[y_col], bins)
+
+    work_data: dict[str, list] = {"_x": x_labels, "_y": y_labels}
+    if value_col:
+        if value_col not in schema:
+            raise KeyError(f"Value column not found: {value_col!r}")
+        work_data["_v"] = df.get_column(value_col).to_list()
+    work = pl.DataFrame(work_data).drop_nulls(subset=["_x", "_y"])
+
+    if agg == "count":
+        agg_expr = pl.len().alias("v")
+    else:
+        col_v = pl.col("_v")
+        agg_map = {
+            "mean": col_v.mean(),
+            "sum":  col_v.sum(),
+            "min":  col_v.min(),
+            "max":  col_v.max(),
+        }
+        if agg not in agg_map:
+            raise ValueError(f"Unknown aggregation: {agg!r}")
+        agg_expr = agg_map[agg].alias("v")
+
+    grouped = work.group_by(["_x", "_y"]).agg(agg_expr)
+
+    x_index = {v: i for i, v in enumerate(x_categories)}
+    y_index = {v: i for i, v in enumerate(y_categories)}
 
     data: list[list] = []
-    max_count = 0
+    max_v: float = 0.0
+    min_v: float = float("inf")
     for row in grouped.iter_rows(named=True):
-        x = str(row[x_col])
-        y = str(row[y_col])
-        c = int(row["count"])
-        max_count = max(max_count, c)
-        data.append([x_index[x], y_index[y], c])
+        x, y, v = row["_x"], row["_y"], row["v"]
+        if v is None or x not in x_index or y not in y_index:
+            continue
+        v = float(v)
+        v = round(v, 2) if not v.is_integer() else int(v)
+        data.append([x_index[x], y_index[y], v])
+        max_v = max(max_v, float(v))
+        min_v = min(min_v, float(v))
+
+    if not data:
+        min_v, max_v = 0.0, 1.0
+
+    title_text = (
+        f"{y_col} × {x_col}" if agg == "count"
+        else f"{agg}({value_col}) — {y_col} × {x_col}"
+    )
+    n_cells = len(data)
+    subtitle_parts = [
+        f"{len(x_categories)}×{len(y_categories)} grid",
+        f"{n_cells} non-empty cell{'' if n_cells == 1 else 's'}",
+    ]
+    if agg == "count":
+        subtitle_parts.append(f"{fmt_count(len(work))} rows counted")
+    else:
+        subtitle_parts.append(f"{agg} of {value_col}")
 
     return {
-        "title": title(f"{y_col} × {x_col}"),
-        "grid": {**base_grid(), "left": 120, "right": 60, "bottom": 60},
-        "tooltip": {**base_tooltip(), "position": "top",
-                    "formatter": (
-                        "function(p){return '<b>'+p.value[2]+'</b> rows';}"
-                    )},
-        "xAxis": {"type": "category", "data": x_values,
-                  "name": x_col, "nameLocation": "middle", "nameGap": 32,
-                  "nameTextStyle": {"color": "#c8c8d0", "fontSize": 11},
-                  "splitArea": {"show": True}, **axis_style()},
-        "yAxis": {"type": "category", "data": y_values,
-                  "name": y_col,
-                  "nameTextStyle": {"color": "#c8c8d0", "fontSize": 11},
-                  "splitArea": {"show": True}, **axis_style()},
+        "title": title(title_text, " · ".join(subtitle_parts)),
+        "grid": {**base_grid(has_subtitle=True), "left": 140, "right": 90, "bottom": 80},
+        "tooltip": {**base_tooltip(), "position": "top"},
+        "xAxis": {
+            "type": "category", "data": x_categories,
+            **axis_name(x_col, gap=50),
+            "axisLabel": {
+                "interval": 0, "rotate": 30,
+                "color": "#64748b", "fontSize": 10, "fontFamily": SANS,
+            },
+            "splitArea": {"show": True},
+            **{k: v for k, v in axis_style().items() if k != "axisLabel"},
+        },
+        "yAxis": {
+            "type": "category", "data": y_categories,
+            **axis_name(y_col, gap=120),
+            "splitArea": {"show": True}, **axis_style(),
+        },
         "visualMap": {
-            "min": 0,
-            "max": max_count or 1,
+            "min": min_v if min_v < float("inf") else 0,
+            "max": max_v if max_v > 0 else 1,
             "calculable": True,
             "orient": "vertical",
             "right": 8,
             "top": "center",
             "inRange": {"color": HEATMAP_PALETTE},
-            "textStyle": {"color": "#c8c8d0", "fontSize": 11},
+            "textStyle": {"color": "#334155", "fontSize": 11, "fontFamily": SANS},
         },
         "series": [{
             "type": "heatmap",
             "data": data,
-            "label": {"show": False},
+            "label": {
+                "show": True,
+                "formatter": "{@[2]}",
+                "color": "#0f172a",
+                "fontSize": 11,
+                "fontFamily": SANS,
+            },
+            "itemStyle": {"borderColor": "#ffffff", "borderWidth": 1},
             "emphasis": {
-                "itemStyle": {"shadowBlur": 10, "shadowColor": "rgba(99,102,241,0.5)"}
+                "itemStyle": {
+                    "shadowBlur": 8,
+                    "shadowColor": "rgba(79,70,229,0.35)",
+                },
             },
         }],
     }
+
+
+# ── binning helpers ────────────────────────────────────────────────────
+
+def _bin_column(
+    df: pl.DataFrame, col: str, dtype: pl.DataType, n_bins: int
+) -> tuple[list, list[str]]:
+    s = df.get_column(col)
+    if dtype.is_numeric():
+        return _numeric_bins(s, n_bins)
+    if dtype.is_temporal():
+        return _temporal_bins(s, n_bins)
+    string_s = s.cast(pl.Utf8)
+    labels = string_s.to_list()
+    cats = sorted({v for v in labels if v is not None})
+    return labels, cats
+
+
+def _numeric_bins(s: pl.Series, n_bins: int) -> tuple[list, list[str]]:
+    arr = s.cast(pl.Float64).to_numpy()
+    valid_mask = ~np.isnan(arr)
+    finite = arr[valid_mask]
+    if finite.size == 0:
+        return [None] * len(arr), []
+    mn, mx = float(finite.min()), float(finite.max())
+    if mn == mx:
+        cat = fmt_num(mn)
+        return [cat if valid_mask[i] else None for i in range(len(arr))], [cat]
+
+    edges = np.linspace(mn, mx, n_bins + 1)
+    cats = [f"{fmt_num(edges[i])}–{fmt_num(edges[i + 1])}" for i in range(n_bins)]
+    indices = np.clip(np.digitize(arr, edges[1:-1]), 0, n_bins - 1)
+    labels = [cats[indices[i]] if valid_mask[i] else None for i in range(len(arr))]
+    return labels, cats
+
+
+def _temporal_bins(s: pl.Series, n_bins: int) -> tuple[list, list[str]]:
+    valid_mask = s.is_not_null().to_numpy()
+    if not valid_mask.any():
+        return [None] * len(s), []
+
+    int_arr = s.cast(pl.Int64, strict=False).to_numpy()
+    valid = int_arr[valid_mask]
+    mn, mx = int(valid.min()), int(valid.max())
+
+    raw_list = s.to_list()
+    if mn == mx:
+        cat = _fmt_temporal(raw_list[int(np.argmax(valid_mask))])
+        labels = [cat if valid_mask[i] else None for i in range(len(s))]
+        return labels, [cat]
+
+    edges = np.linspace(mn, mx, n_bins + 1)
+    edge_vals = pl.Series(edges.astype(np.int64)).cast(s.dtype).to_list()
+    cats = [
+        f"{_fmt_temporal(edge_vals[i])} → {_fmt_temporal(edge_vals[i + 1])}"
+        for i in range(n_bins)
+    ]
+    indices = np.clip(np.digitize(int_arr, edges[1:-1]), 0, n_bins - 1)
+    labels = [cats[indices[i]] if valid_mask[i] else None for i in range(len(s))]
+    return labels, cats
+
+
+def _fmt_temporal(v: Any) -> str:
+    if v is None:
+        return "?"
+    if hasattr(v, "isoformat"):
+        s = v.isoformat()
+        return s.split("T")[0] if "T" in s else s[:10]
+    return str(v)

@@ -13,18 +13,17 @@ const TYPE_GROUPS: { type: ColumnType; label: string }[] = [
   { type: "other", label: "Other" },
 ];
 
+/** Type-coloured chip badge — Tailwind built-in 50/700 pairs. */
 const ICON_BG: Record<ColumnType, string> = {
-  numeric: "bg-accent/15 text-accentl",
-  categorical: "bg-success/15 text-emerald-300",
-  temporal: "bg-warn/15 text-amber-300",
-  boolean: "bg-pink/15 text-pink-300",
-  other: "bg-border text-textdim",
+  numeric: "bg-indigo-50 text-indigo-700",
+  categorical: "bg-emerald-50 text-emerald-700",
+  temporal: "bg-amber-50 text-amber-700",
+  boolean: "bg-pink-50 text-pink-700",
+  other: "bg-panel3 text-textdim",
 };
 
-interface ChipProps { column: SchemaColumn; }
-
-/** Single draggable chip — uses `@dnd-kit/core` for drag state. */
-function Chip({ column }: ChipProps) {
+/** One draggable column chip. `@dnd-kit/core` wires drag state. */
+function Chip({ column }: { column: SchemaColumn }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `chip:${column.name}`,
     data: { kind: "column", column: column.name, type: column.type },
@@ -37,9 +36,9 @@ function Chip({ column }: ChipProps) {
       {...attributes}
       className={clsx(
         "inline-flex items-center gap-2 px-2.5 py-1.5",
-        "bg-panel2 border border-border rounded-md text-[12px] text-text",
+        "bg-panel border border-border rounded-md text-[12px] text-text",
         "font-mono cursor-grab active:cursor-grabbing select-none",
-        "hover:bg-panel3 hover:border-border2 transition-colors",
+        "hover:bg-panel2 hover:border-border2 transition-colors",
         isDragging && "opacity-40"
       )}
     >
@@ -69,9 +68,9 @@ export function ColumnPalette() {
   }
 
   return (
-    <aside className="w-[240px] flex-shrink-0 bg-[#14141a] border-r border-border
+    <aside className="w-[240px] flex-shrink-0 bg-panel2 border-r border-border
                       px-3 py-3.5 overflow-y-auto">
-      <h2 className="text-[11px] uppercase tracking-[1.4px] text-textmute font-semibold mb-3.5">
+      <h2 className="text-[11px] uppercase tracking-[1.4px] text-textmute font-semibold mb-3">
         Columns
       </h2>
       {(!data || data.columns.length === 0) ? (
@@ -84,8 +83,8 @@ export function ColumnPalette() {
           if (cols.length === 0) return null;
           return (
             <section key={type} className="mb-3.5">
-              <h3 className="text-[10px] uppercase tracking-[1.2px] text-accentl
-                             font-semibold mb-2 mx-1 opacity-85">
+              <h3 className="text-[10px] uppercase tracking-[1.2px] text-textdim
+                             font-semibold mb-2 mx-1">
                 {label}
               </h3>
               <div className="flex flex-col gap-1.5">

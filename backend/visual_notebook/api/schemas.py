@@ -36,6 +36,7 @@ class PreviewResponse(BaseModel):
     rows: list[list[Any]]
     total: int
     shown: int
+    offset: int = 0
 
 
 class ColumnStatsResponse(BaseModel):

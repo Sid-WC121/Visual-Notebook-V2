@@ -6,7 +6,7 @@ import { useExecute } from "@/api/hooks";
 import { CHART_TYPES, type ChartSlot, type ChartType } from "@/lib/chartTypes";
 import { useUIStore } from "@/store/ui";
 
-/** A single drop target — `useDroppable` wires it into the DnD context. */
+/** A single drop target. Border tints indigo on hover, red on type-mismatch. */
 function Slot({ chartId, slot }: { chartId: string; slot: ChartSlot }) {
   const slots = useUIStore((s) => s.slots);
   const clearSlot = useUIStore((s) => s.clearSlot);
@@ -15,35 +15,38 @@ function Slot({ chartId, slot }: { chartId: string; slot: ChartSlot }) {
     data: { kind: "slot", slotName: slot.name, accepts: slot.accepts },
   });
 
-  // Type compatibility for the visual feedback.
   const draggedType = (active?.data.current as { type?: string } | undefined)?.type;
-  const incompatible = isOver && draggedType && draggedType !== slot.accepts;
-
+  // `accepts: "any"` means the slot doesn't enforce a type — don't flag
+  // any drag as incompatible.
+  const incompatible =
+    isOver &&
+    !!draggedType &&
+    slot.accepts !== "any" &&
+    draggedType !== slot.accepts;
   const filled = slots[slot.name];
 
   return (
     <div
       ref={setNodeRef}
       className={clsx(
-        "flex-1 min-w-[160px] basis-[180px] rounded-lg border-[1.5px] p-3 transition-all",
+        "flex-1 min-w-[160px] basis-[180px] rounded-lg border-[1.5px] p-3 transition-colors",
         filled ? "bg-panel2 border-solid border-border2"
-               : "bg-bg border-dashed border-border",
-        isOver && !incompatible && "border-accent bg-accent/[0.07]",
-        incompatible && "border-danger bg-danger/[0.06]",
+               : "bg-panel border-dashed border-border",
+        isOver && !incompatible && "border-accent bg-accent50",
+        incompatible && "border-danger bg-red-50",
       )}
     >
       <div className="text-[9px] uppercase tracking-[0.9px] text-textmute font-semibold mb-1.5">
         {slot.label}
       </div>
       {filled ? (
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-1
-                        rounded-md text-[12px] text-text font-mono
-                        bg-gradient-to-b from-border to-panel3 border border-border2">
+        <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md
+                        text-[12px] text-text font-mono bg-panel border border-border">
           {filled.column}
           <button
             onClick={() => clearSlot(slot.name)}
             className="inline-flex items-center justify-center w-4 h-4 ml-0.5
-                       rounded hover:bg-border2 text-textmute hover:text-white"
+                       rounded hover:bg-panel3 text-textmute hover:text-text"
             aria-label="clear slot"
           >
             ×
@@ -59,12 +62,8 @@ function Slot({ chartId, slot }: { chartId: string; slot: ChartSlot }) {
 }
 
 /**
- * Chart builder card — pills, drop targets, extras, Generate.
- *
- * The button is enabled only when every slot of the active chart has
- * a column. On click, it composes `params` (slots + extras) and calls
- * `useExecute()`; the resulting chart spec is stored in the UI store
- * for `<ChartCanvas>` to render.
+ * Chart builder — chart type pills, drop targets, extras inputs,
+ * Generate. The button enables only when all slots are filled.
  */
 export function ChartBuilder() {
   const chartTypeId = useUIStore((s) => s.chartTypeId);
@@ -80,8 +79,6 @@ export function ChartBuilder() {
   const active: ChartType =
     CHART_TYPES.find((c) => c.id === chartTypeId) ?? CHART_TYPES[0];
 
-  // Initialise extras with their defaults whenever the chart type changes
-  // and `extras` is empty (which `setChartTypeId` ensures).
   useMemo(() => {
     if (Object.keys(extras).length > 0) return;
     if (active.extras.length === 0) return;
@@ -116,13 +113,11 @@ export function ChartBuilder() {
   };
 
   return (
-    <section className="bg-panel border border-border rounded-[10px] m-2 p-3.5
-                        shadow-card">
+    <section className="bg-panel border border-border rounded-lg m-2 p-3.5 shadow-card">
       <h3 className="text-[10px] uppercase tracking-[1.4px] text-textmute font-semibold mb-2.5">
         Build a chart by dragging columns
       </h3>
 
-      {/* chart type pills */}
       <div className="flex flex-wrap gap-1 mb-3">
         {CHART_TYPES.map((c) => (
           <button
@@ -132,8 +127,8 @@ export function ChartBuilder() {
               "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full",
               "text-[12px] font-medium transition-colors border",
               chartTypeId === c.id
-                ? "bg-gradient-to-b from-accent to-[#4f46e5] border-[#4f46e5] text-white shadow-glow"
-                : "bg-panel2 border-border text-textd hover:bg-panel3 hover:border-border2"
+                ? "bg-accent border-accent text-white"
+                : "bg-panel border-border text-text hover:bg-panel2 hover:border-border2"
             )}
           >
             <span>{c.icon}</span>
@@ -142,14 +137,12 @@ export function ChartBuilder() {
         ))}
       </div>
 
-      {/* slots */}
       <div className="flex flex-wrap gap-2 mb-2.5">
         {active.slots.map((s) => (
           <Slot key={s.name} chartId={active.id} slot={s} />
         ))}
       </div>
 
-      {/* extras */}
       {active.extras.length > 0 && (
         <div className="flex gap-2.5 items-end mb-2.5 flex-wrap">
           {active.extras.map((e) => (
@@ -164,7 +157,7 @@ export function ChartBuilder() {
                 max={e.max}
                 step={e.step ?? 1}
                 onChange={(ev) => setExtra(e.name, Number(ev.target.value))}
-                className="bg-bg text-text border border-border rounded
+                className="bg-panel text-text border border-border rounded
                            text-[12px] px-2 py-1 w-20
                            focus:outline-none focus:border-accent focus:shadow-glow"
               />
@@ -173,17 +166,15 @@ export function ChartBuilder() {
         </div>
       )}
 
-      {/* actions */}
       <div className="flex gap-2 items-center">
         <button
           onClick={onGenerate}
           disabled={!allFilled || execute.isPending}
           className={clsx(
-            "px-4 py-1.5 rounded-md text-[12px] font-medium",
-            "border transition-all",
+            "px-4 py-1.5 rounded-md text-[12px] font-medium transition-colors border",
             allFilled
-              ? "bg-gradient-to-b from-accent to-[#4f46e5] border-[#4f46e5] text-white shadow-[0_2px_8px_rgba(99,102,241,0.25)] hover:from-[#6d70f3] hover:to-[#5953e8]"
-              : "bg-panel2 border-border text-textmute cursor-not-allowed opacity-50"
+              ? "bg-accent border-accent text-white hover:bg-indigo-700 hover:border-indigo-700"
+              : "bg-panel border-border text-textmute cursor-not-allowed"
           )}
         >
           {execute.isPending ? "Generating…" : "Generate"}

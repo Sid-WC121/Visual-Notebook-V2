@@ -1,4 +1,4 @@
-"""Bar chart of top-N most frequent values in a categorical column."""
+"""Top-N bar chart — horizontal bars with value labels at the bar end."""
 
 from __future__ import annotations
 
@@ -6,9 +6,13 @@ import polars as pl
 
 from visual_notebook.viz._common import (
     INDIGO,
+    MONO,
+    SANS,
+    axis_name,
     axis_style,
     base_grid,
     base_tooltip,
+    fmt_count,
     title,
 )
 
@@ -21,30 +25,56 @@ def bar_topn(df: pl.DataFrame, params: dict) -> dict:
         df.group_by(column)
           .agg(pl.len().alias("count"))
           .sort("count", descending=True)
-          .head(n)
     )
-    cats = counts.get_column(column).cast(pl.Utf8).to_list()
-    vals = counts.get_column("count").to_list()
+    total_distinct = len(counts)
+    top = counts.head(n)
+    cats = top.get_column(column).cast(pl.Utf8).to_list()
+    vals = top.get_column("count").to_list()
 
-    # Reverse for ECharts horizontal bars (largest at top).
+    # Reverse for horizontal layout: largest at the top of the chart.
     cats = cats[::-1]
     vals = vals[::-1]
 
+    shown = len(cats)
+    subtitle = (
+        f"of {total_distinct} distinct {'value' if total_distinct == 1 else 'values'} · "
+        f"counting rows"
+    )
+
     return {
-        "title": title(f"Top {n} · {column}"),
-        "grid": {**base_grid(), "left": 120, "right": 32},
+        "title": title(f"Top {shown} · {column}", subtitle),
+        "grid": {**base_grid(has_subtitle=True), "left": 130, "right": 60},
         "tooltip": {**base_tooltip(), "trigger": "axis"},
-        "xAxis": {"type": "value", "name": "count",
-                  "nameTextStyle": {"color": "#c8c8d0", "fontSize": 11},
-                  **axis_style()},
-        "yAxis": {"type": "category", "data": cats,
-                  "axisLabel": {"color": "#e8e8ee", "fontSize": 12,
-                                "fontFamily": "ui-monospace, Menlo, monospace"},
-                  **{k: v for k, v in axis_style().items() if k != "axisLabel"}},
+        "xAxis": {"type": "value", **axis_name("count"), **axis_style()},
+        "yAxis": {
+            "type": "category",
+            "data": cats,
+            "axisLabel": {
+                "color": "#0f172a",
+                "fontSize": 12,
+                "fontFamily": MONO,
+            },
+            **{k: v for k, v in axis_style().items() if k != "axisLabel"},
+        },
         "series": [{
             "type": "bar",
             "data": vals,
-            "itemStyle": {"color": INDIGO, "borderRadius": [0, 4, 4, 0]},
+            "itemStyle": {"color": INDIGO, "borderRadius": [0, 5, 5, 0]},
             "barCategoryGap": "30%",
+            # Value at the right end of each bar.
+            "label": {
+                "show": True,
+                "position": "right",
+                "formatter": "{c}",
+                "color": "#334155",
+                "fontSize": 11,
+                "fontFamily": SANS,
+                "fontWeight": "500",
+            },
         }],
     }
+
+
+# Re-exported for tests / ad-hoc callers — silence the "imported but
+# unused" linter complaint.
+_ = fmt_count

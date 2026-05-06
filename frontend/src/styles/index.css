@@ -2,44 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Base layer — body + scrollbars + Leaflet overrides for dark theme. */
+/* Light minimalist base. Most styling is done via Tailwind tokens; this
+ * file only owns: page bg, scrollbars, and Leaflet/Map overrides that
+ * are awkward to express via classes alone. */
 @layer base {
   html, body, #root { height: 100%; margin: 0; padding: 0; }
-  body { background: #0e0e12; color: #e8e8ee; }
+  body { background: #fafafa; color: #0f172a; }
 
   ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-track { background: #0e0e12; }
-  ::-webkit-scrollbar-thumb { background: #3a3a44; border-radius: 4px; }
-  ::-webkit-scrollbar-thumb:hover { background: #4a4a55; }
+  ::-webkit-scrollbar-track { background: #fafafa; }
+  ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
 
-  /* Make Leaflet attribution + zoom controls match the theme */
   .leaflet-container {
-    background: #14141a;
+    background: #f3f4f6;
     font-family: -apple-system, system-ui, sans-serif;
   }
   .leaflet-control-attribution {
-    background: rgba(28, 28, 34, 0.8) !important;
-    color: #9a9aa8 !important;
+    background: rgba(255, 255, 255, 0.85) !important;
+    color: #64748b !important;
   }
-  .leaflet-control-attribution a { color: #818cf8 !important; }
+  .leaflet-control-attribution a { color: #4f46e5 !important; }
   .leaflet-bar a {
-    background: #1c1c22 !important;
-    color: #e8e8ee !important;
-    border-color: #2a2a30 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #e5e7eb !important;
   }
-  .leaflet-bar a:hover { background: #232329 !important; }
-}
-
-/* Common utility — animated indigo gradient logo cube. */
-@layer utilities {
-  .vn-logo-dot {
-    background: linear-gradient(135deg, #6366f1, #818cf8);
-    box-shadow: 0 0 12px rgba(99, 102, 241, 0.5);
-  }
-  .vn-text-gradient {
-    background: linear-gradient(180deg, #ffffff 0%, #c8c8d0 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
+  .leaflet-bar a:hover { background: #f3f4f6 !important; }
 }

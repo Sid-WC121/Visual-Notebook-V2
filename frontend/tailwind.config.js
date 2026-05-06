@@ -1,22 +1,25 @@
-/** Tailwind config — dark indigo theme. */
+/** Tailwind config — light minimalist theme (white surfaces, slate text,
+ * single indigo accent). Most type-coloured pills use Tailwind's built-in
+ * `*-50 / *-700 / *-200` triplets, so changes here propagate everywhere. */
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        bg: "#0e0e12",
-        panel: "#16161a",
-        panel2: "#1c1c22",
-        panel3: "#232329",
-        border: "#2a2a30",
-        border2: "#3a3a44",
-        text: "#e8e8ee",
-        textd: "#c8c8d0",
-        textdim: "#9a9aa8",
-        textmute: "#6a6a78",
-        accent: "#6366f1",
-        accentl: "#818cf8",
+        bg: "#fafafa",
+        panel: "#ffffff",
+        panel2: "#f9fafb",
+        panel3: "#f3f4f6",
+        border: "#e5e7eb",
+        border2: "#d1d5db",
+        text: "#0f172a",
+        textd: "#334155",
+        textdim: "#64748b",
+        textmute: "#94a3b8",
+        accent: "#4f46e5",
+        accentl: "#6366f1",
+        accent50: "#eef2ff",
         success: "#10b981",
         warn: "#f59e0b",
         danger: "#ef4444",
@@ -27,9 +30,9 @@ export default {
         mono: ["ui-monospace", "SF Mono", "Menlo", "monospace"],
       },
       boxShadow: {
-        card: "0 4px 20px rgba(0,0,0,0.3)",
-        pop: "0 16px 48px rgba(0,0,0,0.7), 0 0 0 1px rgba(99,102,241,0.15)",
-        glow: "0 0 0 3px rgba(99,102,241,0.22)",
+        card: "0 1px 2px rgba(0,0,0,0.04)",
+        pop: "0 8px 24px rgba(15,23,42,0.10), 0 1px 2px rgba(15,23,42,0.06)",
+        glow: "0 0 0 3px rgba(79,70,229,0.18)",
       },
     },
   },

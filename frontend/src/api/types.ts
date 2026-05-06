@@ -18,6 +18,7 @@ export interface PreviewResponse {
   rows: unknown[][];
   total: number;
   shown: number;
+  offset: number;
 }
 
 export interface ColumnStats {

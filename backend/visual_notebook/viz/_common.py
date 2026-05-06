@@ -1,52 +1,135 @@
-"""Shared chart styling — keep all viz functions visually consistent."""
+"""Shared chart styling — light minimalist theme.
+
+All viz functions go through these helpers so titles, axes, tooltips,
+and number formatting stay consistent across chart types.
+"""
 
 from __future__ import annotations
 
-INDIGO = "#6366f1"
-INDIGO_LIGHT = "#818cf8"
-EMERALD = "#10b981"
-AMBER = "#f59e0b"
-PINK = "#ec4899"
-TEXT = "#e8e8ee"
-TEXT_DIM = "#9a9aa8"
-BORDER = "#2a2a30"
-PANEL = "#16161a"
+from typing import Any
 
-# A 12-step gradient from indigo → emerald, used by the heatmap.
+INDIGO = "#4f46e5"
+INDIGO_LIGHT = "#6366f1"
+EMERALD = "#059669"
+AMBER = "#d97706"
+PINK = "#db2777"
+TEXT = "#0f172a"        # titles, primary labels
+TEXT_DIM = "#64748b"    # tick labels
+TEXT_MUTE = "#94a3b8"   # subtitle / secondary
+GRID = "#e5e7eb"        # split lines
+AXIS = "#cbd5e1"        # axis lines
+
+SANS = "-apple-system, system-ui, 'Segoe UI', Roboto, sans-serif"
+MONO = "ui-monospace, 'SF Mono', Menlo, monospace"
+
+# Single-hue indigo scale for the heatmap. Starts from indigo-50 so low
+# cells are visible on a white panel.
 HEATMAP_PALETTE = [
-    "#1c1c4d", "#2a2a6f", "#3a3a91", "#4d4db4",
-    "#5e69c8", "#6f87d3", "#7fa3d8", "#86c0c9",
-    "#86d6a8", "#7fde85", "#62d670", "#10b981",
+    "#eef2ff", "#e0e7ff", "#c7d2fe", "#a5b4fc",
+    "#818cf8", "#6366f1", "#4f46e5", "#4338ca",
+    "#3730a3", "#312e81", "#1e1b4b",
 ]
 
 
-def base_grid() -> dict:
-    return {"left": 50, "right": 24, "top": 36, "bottom": 48, "containLabel": True}
+def title(text: str, subtitle: str | None = None) -> dict:
+    """Bold title at the top-left, plus an optional muted subtitle.
+
+    Subtitle is good for cardinality / range hints (e.g.
+    "300 rows · 30 bins · 0 nulls") and uses ECharts' `subtext` slot
+    so spacing stays consistent.
+    """
+    cfg: dict = {
+        "text": text,
+        "left": 16,
+        "top": 12,
+        "textStyle": {
+            "color": TEXT,
+            "fontSize": 14,
+            "fontWeight": 600,
+            "fontFamily": SANS,
+        },
+    }
+    if subtitle:
+        cfg["subtext"] = subtitle
+        cfg["subtextStyle"] = {
+            "color": TEXT_MUTE,
+            "fontSize": 11,
+            "fontFamily": SANS,
+            "fontWeight": "normal",
+        }
+        cfg["itemGap"] = 4
+    return cfg
+
+
+def axis_name(label: str, gap: int = 36) -> dict:
+    """Standard axis-name styling — sans-serif, medium weight, slate."""
+    return {
+        "name": label,
+        "nameLocation": "middle",
+        "nameGap": gap,
+        "nameTextStyle": {
+            "color": "#334155",
+            "fontSize": 12,
+            "fontFamily": SANS,
+            "fontWeight": 500,
+        },
+    }
+
+
+def base_grid(*, has_subtitle: bool = False) -> dict:
+    """Chart-area inset. Leaves more room on top when there's a subtitle."""
+    top = 70 if has_subtitle else 50
+    return {"left": 60, "right": 28, "top": top, "bottom": 60, "containLabel": True}
 
 
 def base_tooltip() -> dict:
     return {
         "trigger": "item",
-        "backgroundColor": "#1c1c22",
-        "borderColor": BORDER,
+        "backgroundColor": "#ffffff",
+        "borderColor": GRID,
         "borderWidth": 1,
-        "textStyle": {"color": TEXT, "fontSize": 12},
+        "padding": [8, 12],
+        "textStyle": {"color": TEXT, "fontSize": 12, "fontFamily": SANS},
+        "extraCssText": "box-shadow: 0 4px 12px rgba(15,23,42,0.08); border-radius: 8px;",
     }
 
 
 def axis_style() -> dict:
     return {
-        "axisLine": {"lineStyle": {"color": "#3a3a44"}},
-        "axisLabel": {"color": TEXT_DIM, "fontSize": 11},
-        "axisTick": {"lineStyle": {"color": "#3a3a44"}},
-        "splitLine": {"lineStyle": {"color": "#22222a", "opacity": 0.6}},
+        "axisLine": {"lineStyle": {"color": AXIS}},
+        "axisLabel": {"color": TEXT_DIM, "fontSize": 11, "fontFamily": SANS},
+        "axisTick": {"lineStyle": {"color": AXIS}},
+        "splitLine": {"lineStyle": {"color": GRID, "opacity": 1}},
     }
 
 
-def title(text: str) -> dict:
-    return {
-        "text": text,
-        "left": 12,
-        "top": 8,
-        "textStyle": {"color": TEXT, "fontSize": 13, "fontWeight": "normal"},
-    }
+# ── number / value formatting ──────────────────────────────────────────
+
+def fmt_num(v: float) -> str:
+    """Compact human number — '1.5k', '2.3M', '0.045', '1.2e-08'."""
+    av = abs(v)
+    if av == 0:
+        return "0"
+    if av >= 1e9:
+        return f"{v / 1e9:.2f}B"
+    if av >= 1e6:
+        return f"{v / 1e6:.2f}M"
+    if av >= 1e3:
+        return f"{v / 1e3:.2f}k"
+    if av < 1e-3:
+        return f"{v:.2e}"
+    return f"{v:.3g}"
+
+
+def fmt_count(n: int | float) -> str:
+    """Compact count like '300', '1.2k', '4.5M'."""
+    n = int(n)
+    if n < 1_000:
+        return str(n)
+    if n < 1_000_000:
+        return f"{n / 1_000:.1f}k"
+    return f"{n / 1_000_000:.1f}M"
+
+
+def maybe_pluralise(n: int, word: str) -> str:
+    return f"{fmt_count(n)} {word}{'' if n == 1 else 's'}"

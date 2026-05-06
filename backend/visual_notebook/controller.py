@@ -118,13 +118,16 @@ class Controller:
 
     # ── snapshot helpers (consumed by API layer) ───────────────────
 
-    def preview(self, n: int = 50) -> dict:
+    def preview(self, n: int = 50, offset: int = 0) -> dict:
+        """Return a window of rows: `[offset, offset+n)` of the current state."""
         history = self._require_history()
-        df = history.current.lf.head(n).collect()
+        offset = max(0, int(offset))
+        n = max(1, int(n))
+        df = history.current.lf.slice(offset, n).collect()
         rows = []
         for row in df.iter_rows():
             rows.append([_jsonify(v) for v in row])
-        return {"columns": list(df.columns), "rows": rows}
+        return {"columns": list(df.columns), "rows": rows, "offset": offset}
 
     def history_payload(self) -> dict:
         history = self._require_history()

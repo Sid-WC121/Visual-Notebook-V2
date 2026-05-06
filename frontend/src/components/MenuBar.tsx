@@ -9,8 +9,8 @@ const MENU_ORDER: OperationDef["menu"][] = [
   "Data", "Filter", "Group", "Visualize", "View",
 ];
 
-/** Fully custom dropdown menu — pure React, no Bokeh-style portal hacks.
- * One trigger per category, click-outside closes everything. */
+/** Custom dropdowns. One trigger per category, click-outside closes all.
+ * Active item highlighted with a subtle indigo50 background — no gradients. */
 export function MenuBar() {
   const { data } = useOperations();
   const openDialog = useUIStore((s) => s.openDialog);
@@ -51,18 +51,18 @@ export function MenuBar() {
                 setOpenMenu(open ? null : menu);
               }}
               className={clsx(
-                "inline-flex items-center gap-2 px-3.5 py-2 rounded-md text-[13px]",
-                "border text-text transition-colors select-none",
+                "inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-[13px]",
+                "border transition-colors select-none font-medium",
                 open
-                  ? "bg-panel3 border-accent shadow-glow"
-                  : "bg-panel2 border-border hover:bg-panel3 hover:border-border2"
+                  ? "bg-accent50 border-accent text-accent"
+                  : "bg-panel border-border text-text hover:bg-panel2 hover:border-border2"
               )}
             >
               {menu}
               <span
                 className={clsx(
                   "text-[9px] transition-transform",
-                  open ? "rotate-180 text-accentl" : "text-textdim"
+                  open ? "rotate-180 text-accent" : "text-textmute"
                 )}
               >
                 ▾
@@ -70,13 +70,13 @@ export function MenuBar() {
             </button>
             {open && (
               <div
-                className="absolute top-[calc(100%+6px)] left-0 min-w-[240px]
-                           bg-panel2 border border-border2 rounded-[10px] p-1.5
+                className="absolute top-[calc(100%+6px)] left-0 min-w-[220px]
+                           bg-panel border border-border rounded-lg p-1
                            shadow-pop z-40"
                 onClick={(e) => e.stopPropagation()}
               >
                 {ops.length === 0 ? (
-                  <div className="px-3.5 py-2 text-textmute italic text-[12px]">
+                  <div className="px-3 py-2 text-textmute italic text-[12px]">
                     No operations
                   </div>
                 ) : (
@@ -87,10 +87,9 @@ export function MenuBar() {
                         setOpenMenu(null);
                         openDialog(op);
                       }}
-                      className="block w-full text-left px-3.5 py-2 text-[13px] rounded-md
+                      className="block w-full text-left px-3 py-2 text-[13px] rounded-md
                                  text-text transition-colors
-                                 hover:bg-gradient-to-b hover:from-accent hover:to-[#4f46e5]
-                                 hover:text-white"
+                                 hover:bg-accent50 hover:text-accent"
                     >
                       {op.label}
                     </button>

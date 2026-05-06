@@ -28,7 +28,7 @@ import type {
 const K = {
   session: ["session"] as const,
   schema: ["schema"] as const,
-  preview: (n: number) => ["preview", n] as const,
+  preview: (n: number, offset: number) => ["preview", n, offset] as const,
   ops: ["operations"] as const,
   history: ["history"] as const,
   colStats: (col: string) => ["column-stats", col] as const,
@@ -68,14 +68,19 @@ export function useSchema(enabled: boolean) {
   });
 }
 
-export function usePreview(enabled: boolean, n = 50) {
+export function usePreview(enabled: boolean, n = 50, offset = 0) {
   return useQuery({
-    queryKey: K.preview(n),
+    queryKey: K.preview(n, offset),
     enabled,
     queryFn: async (): Promise<PreviewResponse> => {
-      const { data } = await http.get<PreviewResponse>("/preview", { params: { n } });
+      const { data } = await http.get<PreviewResponse>("/preview", {
+        params: { n, offset },
+      });
       return data;
     },
+    // Keep the previous page visible while the next one loads —
+    // smoother pagination, no flicker between rows.
+    placeholderData: (prev) => prev,
   });
 }
 

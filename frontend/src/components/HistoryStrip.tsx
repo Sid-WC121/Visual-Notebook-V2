@@ -4,9 +4,8 @@ import { useGoto, useHistory } from "@/api/hooks";
 import { formatNumber } from "@/lib/format";
 
 /**
- * Lineage breadcrumb — root-to-current chips. Clicking a chip moves the
- * cursor (no branching here; that happens implicitly when the user
- * applies a new op while on a non-leaf state, server-side).
+ * Lineage breadcrumb — root-to-current chips. Active chip is solid
+ * indigo with white text; inactive ones are flat panel cards.
  */
 export function HistoryStrip() {
   const { data } = useHistory(true);
@@ -20,8 +19,8 @@ export function HistoryStrip() {
     .filter(Boolean) as NonNullable<ReturnType<typeof byId.get>>[];
 
   return (
-    <div className="flex items-center gap-1 px-5 py-3 overflow-x-auto
-                    bg-[#14141a] border-b border-border">
+    <div className="flex items-center gap-1 px-5 py-2.5 overflow-x-auto
+                    bg-panel2 border-b border-border">
       {lineage.map((s, i) => (
         <div key={s.id} className="flex items-center">
           {i > 0 && <span className="px-1.5 text-textmute text-[12px]">→</span>}
@@ -32,8 +31,8 @@ export function HistoryStrip() {
               "px-3 py-1.5 rounded-full text-[12px] font-medium whitespace-nowrap",
               "border transition-colors",
               s.is_current
-                ? "bg-gradient-to-b from-accent to-[#4f46e5] border-[#4f46e5] text-white shadow-glow cursor-default"
-                : "bg-panel2 border-border text-textd hover:bg-panel3 hover:border-border2 cursor-pointer"
+                ? "bg-accent border-accent text-white cursor-default"
+                : "bg-panel border-border text-textd hover:bg-panel3 hover:border-border2 cursor-pointer"
             )}
           >
             {s.description}

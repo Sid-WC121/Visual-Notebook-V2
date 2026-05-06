@@ -1,56 +1,92 @@
 import clsx from "clsx";
+import { useEffect, useState } from "react";
 
-import { usePreview, useSchema } from "@/api/hooks";
+import { useHistory, usePreview, useSchema } from "@/api/hooks";
 import type { ColumnType } from "@/api/types";
 import { formatCellValue, typeBadge } from "@/lib/format";
 
 const TYPE_BADGE_BG: Record<ColumnType, string> = {
-  numeric: "bg-accent/15 text-accentl",
-  categorical: "bg-success/15 text-emerald-300",
-  temporal: "bg-warn/15 text-amber-300",
-  boolean: "bg-pink/15 text-pink-300",
-  other: "bg-border text-textdim",
+  numeric: "bg-indigo-50 text-indigo-700",
+  categorical: "bg-emerald-50 text-emerald-700",
+  temporal: "bg-amber-50 text-amber-700",
+  boolean: "bg-pink-50 text-pink-700",
+  other: "bg-panel3 text-textdim",
 };
 
+const PAGE_SIZE = 50;
+
 /**
- * Top-50 preview of the current state. Custom HTML table — sticky
- * header, alternating rows, hover highlight, type badges in header.
- * Right-aligns numeric cells, italicises nulls.
+ * Top-PAGE_SIZE rows of the current state, with prev/next/first/last
+ * pagination. Page resets to 0 whenever the current History state id
+ * changes (i.e. on apply / goto / branch).
  */
 export function TablePreview() {
-  const { data: preview, isLoading } = usePreview(true, 50);
+  const [offset, setOffset] = useState(0);
+  const { data: history } = useHistory(true);
+  const currentId = history?.current_id;
+
+  // Reset to page 0 when the user navigates / applies an op.
+  useEffect(() => {
+    if (currentId) setOffset(0);
+  }, [currentId]);
+
+  const { data: preview, isFetching } = usePreview(true, PAGE_SIZE, offset);
   const { data: schema } = useSchema(true);
 
-  if (isLoading) {
+  if (!preview) {
     return (
-      <section className="bg-panel border border-border rounded-[10px] m-2 p-12 text-center
+      <section className="bg-panel border border-border rounded-lg m-2 p-12 text-center
                           shadow-card text-textmute">
         Loading preview…
       </section>
     );
   }
 
-  if (!preview) return null;
-
   const typeByCol = new Map(
     (schema?.columns ?? []).map((c) => [c.name, c.type])
   );
 
+  const total = preview.total;
+  const start = preview.offset;
+  const end = preview.offset + preview.shown;
+  const hasPrev = offset > 0;
+  const hasNext = end < total;
+  const lastPageOffset = Math.max(0, Math.floor((total - 1) / PAGE_SIZE) * PAGE_SIZE);
+
   return (
-    <section className="bg-panel border border-border rounded-[10px] m-2 shadow-card overflow-hidden">
-      <header className="flex items-center justify-between px-3.5 py-2.5
-                         bg-[#14141a] border-b border-[#22222a]">
+    <section className="bg-panel border border-border rounded-lg m-2 shadow-card overflow-hidden">
+      <header className="flex items-center justify-between gap-3 px-3.5 py-2.5
+                         bg-panel2 border-b border-border flex-wrap">
         <h3 className="text-[11px] uppercase tracking-[1.4px] text-textmute font-semibold">
           Preview
         </h3>
-        <div className="font-mono text-[11px] text-textdim flex items-center gap-2">
-          <span>showing <b className="text-text font-semibold">{preview.shown}</b></span>
-          <span>of <b className="text-text font-semibold">{preview.total.toLocaleString()}</b></span>
-          <span>· <b className="text-text font-semibold">{preview.columns.length}</b> cols</span>
+
+        <div className="flex items-center gap-3 ml-auto">
+          <div className="font-mono text-[11px] text-textdim">
+            rows{" "}
+            <b className="text-text font-semibold">{(start + 1).toLocaleString()}</b>
+            {"–"}
+            <b className="text-text font-semibold">{end.toLocaleString()}</b>
+            {" of "}
+            <b className="text-text font-semibold">{total.toLocaleString()}</b>
+            {" · "}
+            <b className="text-text font-semibold">{preview.columns.length}</b>{" "}
+            cols
+          </div>
+
+          <div className="flex items-center gap-0.5">
+            <PageBtn label="«" title="First" onClick={() => setOffset(0)} disabled={!hasPrev} />
+            <PageBtn label="‹" title="Previous" onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))} disabled={!hasPrev} />
+            <PageBtn label="›" title="Next" onClick={() => setOffset(offset + PAGE_SIZE)} disabled={!hasNext} />
+            <PageBtn label="»" title="Last" onClick={() => setOffset(lastPageOffset)} disabled={!hasNext} />
+          </div>
         </div>
       </header>
 
-      <div className="max-h-[480px] overflow-auto bg-panel">
+      <div className={clsx(
+        "max-h-[480px] overflow-auto bg-panel transition-opacity",
+        isFetching && "opacity-70"
+      )}>
         <table className="w-full border-separate border-spacing-0 font-mono text-[12px]">
           <thead className="sticky top-0 z-[1]">
             <tr>
@@ -86,8 +122,8 @@ export function TablePreview() {
                 key={ri}
                 className={clsx(
                   "transition-colors",
-                  ri % 2 === 1 && "bg-[#18181d]",
-                  "hover:!bg-panel3"
+                  ri % 2 === 1 && "bg-panel2",
+                  "hover:!bg-accent50"
                 )}
               >
                 {row.map((cell, ci) => {
@@ -95,8 +131,8 @@ export function TablePreview() {
                   if (cell === null || cell === undefined) {
                     return (
                       <td key={ci}
-                          className="px-3 py-1.5 border-b border-[#1c1c22]
-                                     text-textmute italic opacity-70 max-w-[260px] truncate">
+                          className="px-3 py-1.5 border-b border-border
+                                     text-textmute italic max-w-[260px] truncate">
                         null
                       </td>
                     );
@@ -104,8 +140,8 @@ export function TablePreview() {
                   if (t === "numeric") {
                     return (
                       <td key={ci}
-                          className="px-3 py-1.5 border-b border-[#1c1c22]
-                                     text-textd text-right max-w-[260px] truncate">
+                          className="px-3 py-1.5 border-b border-border
+                                     text-text text-right max-w-[260px] truncate">
                         {formatCellValue(cell)}
                       </td>
                     );
@@ -115,8 +151,8 @@ export function TablePreview() {
                     return (
                       <td key={ci}
                           className={clsx(
-                            "px-3 py-1.5 border-b border-[#1c1c22] max-w-[260px] truncate",
-                            truthy ? "text-emerald-300" : "text-pink-300"
+                            "px-3 py-1.5 border-b border-border max-w-[260px] truncate",
+                            truthy ? "text-emerald-700" : "text-pink-700"
                           )}>
                         {String(cell).toLowerCase()}
                       </td>
@@ -124,7 +160,7 @@ export function TablePreview() {
                   }
                   return (
                     <td key={ci}
-                        className="px-3 py-1.5 border-b border-[#1c1c22]
+                        className="px-3 py-1.5 border-b border-border
                                    text-text max-w-[260px] truncate">
                       {formatCellValue(cell)}
                     </td>
@@ -132,9 +168,44 @@ export function TablePreview() {
                 })}
               </tr>
             ))}
+            {preview.rows.length === 0 && (
+              <tr>
+                <td colSpan={preview.columns.length}
+                    className="px-3 py-12 text-center text-textmute">
+                  No rows to display.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
     </section>
+  );
+}
+
+interface PageBtnProps {
+  label: string;
+  title: string;
+  onClick: () => void;
+  disabled: boolean;
+}
+
+function PageBtn({ label, title, onClick, disabled }: PageBtnProps) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      aria-label={title}
+      className={clsx(
+        "w-7 h-7 inline-flex items-center justify-center rounded-md text-[14px]",
+        "border bg-panel transition-colors",
+        disabled
+          ? "text-textmute border-border opacity-40 cursor-not-allowed"
+          : "text-text border-border hover:bg-accent50 hover:border-accent hover:text-accent"
+      )}
+    >
+      {label}
+    </button>
   );
 }
