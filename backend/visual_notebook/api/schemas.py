@@ -73,6 +73,7 @@ class OperationsCatalog(BaseModel):
 class ExecuteRequest(BaseModel):
     op_id: str
     params: dict = Field(default_factory=dict)
+    from_state_id: str | None = None
 
 
 class BranchRequest(BaseModel):

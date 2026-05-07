@@ -11,6 +11,7 @@ which lets the frontend auto-generate dialogs.
 
 from __future__ import annotations
 
+import datetime
 from dataclasses import asdict, dataclass
 from typing import Any, Callable
 
@@ -66,9 +67,18 @@ def _rename_column(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
 
 def _filter_range(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     col = p["column"]
-    return lf.filter(
-        (pl.col(col) >= p["min"]) & (pl.col(col) <= p["max"])
-    )
+    min_val: Any = p["min"]
+    max_val: Any = p["max"]
+
+    dtype = lf.collect_schema().get(col)
+    if dtype is not None and dtype.is_temporal() and isinstance(min_val, str):
+        try:
+            min_val = datetime.date.fromisoformat(min_val)
+            max_val = datetime.date.fromisoformat(max_val)
+        except ValueError:
+            pass
+
+    return lf.filter((pl.col(col) >= min_val) & (pl.col(col) <= max_val))
 
 
 def _filter_equals(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:

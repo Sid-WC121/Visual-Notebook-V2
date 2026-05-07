@@ -28,10 +28,14 @@ No-code interactive data exploration tool — Polars (lazy) backend + React/Type
 ### Backend
 
 ```bash
-cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-uvicorn visual_notebook.main:app --reload --port 8000
+uv sync
+
+uv run uvicorn visual_notebook.main:app --reload --port 8000
+
+uv run pytest
+
+# To add a dependency
+uv add --package visual-notebook <pacchetto>
 ```
 
 API at http://localhost:8000 · OpenAPI docs at http://localhost:8000/docs.

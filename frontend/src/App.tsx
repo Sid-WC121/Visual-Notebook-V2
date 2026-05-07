@@ -1,47 +1,87 @@
-import { DndContext, type DragEndEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { useEffect, useState } from "react";
 
 import { useHistory, useSession } from "@/api/hooks";
-import { ChartBuilder } from "@/components/ChartBuilder";
-import { ChartCanvas } from "@/components/ChartCanvas";
-import { ColumnPalette } from "@/components/ColumnPalette";
-import { DialogModal } from "@/components/DialogModal";
 import { ErrorToast } from "@/components/ErrorToast";
 import { Header } from "@/components/Header";
-import { HistoryStrip } from "@/components/HistoryStrip";
-import { MenuBar } from "@/components/MenuBar";
-import { TablePreview } from "@/components/TablePreview";
+import { NotebookPage } from "@/components/NotebookPage";
 import { UploadPanel } from "@/components/UploadPanel";
+import { useNotebookStore } from "@/store/notebook";
 import { useUIStore } from "@/store/ui";
 
-/**
- * App root. Two states:
- *  - no dataset → `<UploadPanel />`
- *  - dataset    → header / menu / history / dialog-error / palette+builder+canvas / table
- *
- * The `<DndContext>` here is global so a chip dragged from the palette
- * can land on a slot anywhere in the chart builder. `onDragEnd` is the
- * one place we route the drop into the UI store.
- */
 export default function App() {
   const { data: session } = useSession();
+  const cells = useNotebookStore((s) => s.cells);
+  const initNotebook = useNotebookStore((s) => s.initNotebook);
+  const truncateFrom = useNotebookStore((s) => s.truncateFrom);
   const setSlot = useUIStore((s) => s.setSlot);
   const setError = useUIStore((s) => s.setError);
+  const vizCellId = useUIStore((s) => s.vizCellId);
+  const [dragChip, setDragChip] = useState<{ column: string; colType: string } | null>(null);
+
+  const { data: history } = useHistory(!!session?.has_data);
+
+  // Initialize notebook root cell once after upload/page reload
+  useEffect(() => {
+    if (!session?.has_data || cells.length > 0 || !history) return;
+    const root = history.states.find((s) => s.parent_id === null) ?? history.states[0];
+    if (!root) return;
+    initNotebook({
+      id: crypto.randomUUID(),
+      type: "table",
+      stateId: root.id,
+      description: root.description,
+      rowCount: root.count,
+      lineage: [],
+    });
+  }, [session?.has_data, history, cells.length, initNotebook]);
+
+  // Clear notebook when dataset is removed (only once session is confirmed loaded)
+  useEffect(() => {
+    if (session === undefined) return; // still loading — don't clear persisted state
+    if (!session.has_data && cells.length > 0) {
+      truncateFrom(0);
+    }
+  }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // When the persisted root stateId no longer matches the backend, reset
+  // (handles server restart / new dataset upload since last session)
+  useEffect(() => {
+    if (!session?.has_data || !history || history.states.length === 0) return;
+    if (cells.length === 0) return;
+    const rootStateId = cells[0].type === "table" ? cells[0].stateId : null;
+    const backendRoot = history.states.find((s) => s.parent_id === null) ?? history.states[0];
+    if (rootStateId && backendRoot && rootStateId !== backendRoot.id) {
+      truncateFrom(0);
+    }
+  }, [session?.has_data, history]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } })
   );
 
+  const onDragStart = (e: DragStartEvent) => {
+    const d = e.active.data.current as { kind: string; column: string; type: string } | undefined;
+    if (d?.kind === "column") setDragChip({ column: d.column, colType: d.type });
+  };
+
   const onDragEnd = (e: DragEndEvent) => {
+    setDragChip(null);
     const dragged = e.active.data.current as
       | { kind: "column"; column: string; type: string }
       | undefined;
     const target = e.over?.data.current as
-      | { kind: "slot"; slotName: string; accepts: string }
+      | { kind: "vp-slot"; cellId: string; slotName: string; accepts: string }
       | undefined;
-    if (!dragged || !target) return;
+
+    if (!dragged || !target || target.kind !== "vp-slot") return;
+
+    // Only accept drops targeting the currently open viz panel
+    if (target.cellId !== vizCellId) return;
+
     if (target.accepts !== "any" && dragged.type !== target.accepts) {
       setError(
-        `Type mismatch: ${dragged.column} is ${dragged.type}, slot wants ${target.accepts}.`
+        `Tipo incompatibile: ${dragged.column} è ${dragged.type}, lo slot vuole ${target.accepts}.`
       );
       return;
     }
@@ -65,34 +105,28 @@ export default function App() {
     );
   }
 
-  return (
-    <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-      <PostUploadView />
-    </DndContext>
-  );
-}
-
-function PostUploadView() {
-  const { data: history } = useHistory(true);
-  const totalRows = history?.states.find((s) => s.is_current)?.count;
+  const rootCell = cells.find((c) => c.type === "table");
+  const totalRows = rootCell?.type === "table" ? rootCell.rowCount : undefined;
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <Header totalRows={totalRows} />
-      <MenuBar />
-      <HistoryStrip />
-      <ErrorToast />
-
-      <div className="flex flex-1 min-h-0">
-        <ColumnPalette />
-        <main className="flex-1 min-w-0 flex flex-col p-1">
-          <ChartBuilder />
-          <ChartCanvas />
-          <TablePreview />
+    <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd}>
+      <div className="min-h-screen flex flex-col bg-slate-50">
+        <Header totalRows={totalRows} />
+        <ErrorToast />
+        <main className="flex-1 overflow-y-auto">
+          <NotebookPage />
         </main>
       </div>
-
-      <DialogModal />
-    </div>
+      <DragOverlay dropAnimation={null}>
+        {dragChip && (
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border
+                          border-accent bg-panel shadow-card text-[12px] text-text font-mono
+                          opacity-90 pointer-events-none select-none">
+            <span className="text-[10px] text-accent font-bold">{dragChip.colType[0].toUpperCase()}</span>
+            {dragChip.column}
+          </div>
+        )}
+      </DragOverlay>
+    </DndContext>
   );
 }

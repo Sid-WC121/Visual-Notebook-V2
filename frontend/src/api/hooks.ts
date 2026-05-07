@@ -1,11 +1,3 @@
-/**
- * TanStack Query hooks — one per endpoint. Components import from here
- * and don't touch axios directly.
- *
- * `enabled: hasData` gates schema/preview/history hooks on the upload
- * step. `invalidateQueries` is centralised in `useExecute` so any data
- * mutation refreshes the dependent caches.
- */
 import {
   useMutation,
   useQuery,
@@ -27,11 +19,13 @@ import type {
 // ── keys ──────────────────────────────────────────────────────────────
 const K = {
   session: ["session"] as const,
-  schema: ["schema"] as const,
-  preview: (n: number, offset: number) => ["preview", n, offset] as const,
+  schema: (stateId?: string) => ["schema", stateId ?? "current"] as const,
+  preview: (stateId: string, n: number, offset: number) =>
+    ["preview", stateId, n, offset] as const,
   ops: ["operations"] as const,
   history: ["history"] as const,
-  colStats: (col: string) => ["column-stats", col] as const,
+  colStats: (col: string, stateId?: string) =>
+    ["column-stats", col, stateId ?? "current"] as const,
 };
 
 // ── queries ───────────────────────────────────────────────────────────
@@ -53,33 +47,33 @@ export function useOperations() {
       const { data } = await http.get<OperationsCatalog>("/operations");
       return data;
     },
-    staleTime: Infinity, // operations catalog is static at runtime
+    staleTime: Infinity,
   });
 }
 
-export function useSchema(enabled: boolean) {
+export function useSchema(stateId?: string) {
   return useQuery({
-    queryKey: K.schema,
-    enabled,
+    queryKey: K.schema(stateId),
+    enabled: !!stateId,
     queryFn: async (): Promise<SchemaResponse> => {
-      const { data } = await http.get<SchemaResponse>("/schema");
-      return data;
-    },
-  });
-}
-
-export function usePreview(enabled: boolean, n = 50, offset = 0) {
-  return useQuery({
-    queryKey: K.preview(n, offset),
-    enabled,
-    queryFn: async (): Promise<PreviewResponse> => {
-      const { data } = await http.get<PreviewResponse>("/preview", {
-        params: { n, offset },
+      const { data } = await http.get<SchemaResponse>("/schema", {
+        params: stateId ? { state_id: stateId } : {},
       });
       return data;
     },
-    // Keep the previous page visible while the next one loads —
-    // smoother pagination, no flicker between rows.
+  });
+}
+
+export function usePreview(stateId: string, n = 50, offset = 0) {
+  return useQuery({
+    queryKey: K.preview(stateId, n, offset),
+    enabled: !!stateId,
+    queryFn: async (): Promise<PreviewResponse> => {
+      const { data } = await http.get<PreviewResponse>("/preview", {
+        params: { n, offset, state_id: stateId },
+      });
+      return data;
+    },
     placeholderData: (prev) => prev,
   });
 }
@@ -95,13 +89,17 @@ export function useHistory(enabled: boolean) {
   });
 }
 
-export function useColumnStats(column: string | null, enabled: boolean) {
+export function useColumnStats(
+  column: string | null,
+  stateId?: string,
+  enabled = true,
+) {
   return useQuery({
-    queryKey: K.colStats(column ?? ""),
+    queryKey: K.colStats(column ?? "", stateId),
     enabled: !!column && enabled,
     queryFn: async (): Promise<ColumnStats> => {
       const { data } = await http.get<ColumnStats>("/column-stats", {
-        params: { column },
+        params: { column, ...(stateId ? { state_id: stateId } : {}) },
       });
       return data;
     },
@@ -124,42 +122,33 @@ export function useUpload() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: K.session });
-      qc.invalidateQueries({ queryKey: K.schema });
-      qc.invalidateQueries({ queryKey: ["preview"] });
       qc.invalidateQueries({ queryKey: K.history });
     },
   });
 }
 
-export function useExecute() {
-  const qc = useQueryClient();
+export function useExecuteFrom() {
   return useMutation({
-    mutationFn: async (req: { op_id: string; params: Record<string, unknown> }) => {
+    mutationFn: async (req: {
+      op_id: string;
+      params: Record<string, unknown>;
+      from_state_id?: string;
+    }): Promise<ExecuteResponse> => {
       const { data } = await http.post<ExecuteResponse>("/execute", req);
       return data;
     },
-    onSuccess: (result) => {
-      // Data ops change schema/preview/history; viz/view leave them alone.
-      if (result.kind === "data") {
-        qc.invalidateQueries({ queryKey: K.schema });
-        qc.invalidateQueries({ queryKey: ["preview"] });
-        qc.invalidateQueries({ queryKey: K.history });
-      }
-    },
   });
 }
 
-export function useGoto() {
-  const qc = useQueryClient();
+export function useBranchFrom() {
   return useMutation({
-    mutationFn: async (state_id: string) => {
-      const { data } = await http.post("/goto", { state_id });
+    mutationFn: async (req: {
+      state_id: string;
+      op_id: string;
+      params: Record<string, unknown>;
+    }): Promise<ExecuteResponse> => {
+      const { data } = await http.post<ExecuteResponse>("/branch", req);
       return data;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: K.schema });
-      qc.invalidateQueries({ queryKey: ["preview"] });
-      qc.invalidateQueries({ queryKey: K.history });
     },
   });
 }

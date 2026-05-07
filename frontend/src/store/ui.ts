@@ -1,17 +1,6 @@
-/**
- * Zustand UI store — only client-side state. Server state is owned by
- * TanStack Query (schema, preview, etc.). What lives here:
- *
- * - which dialog is currently open and its op id
- * - chart-builder selections (chart type, slot column assignments, extras)
- * - last rendered chart spec (for the canvas)
- * - last error (toast)
- */
 import { create } from "zustand";
 
 import type { OperationDef } from "@/api/types";
-
-export type ChartSpec = Record<string, unknown> | null;
 
 export interface SlotMap {
   [slotName: string]: { column: string; type: string };
@@ -27,24 +16,22 @@ interface UIState {
   openDialog: (op: OperationDef) => void;
   closeDialog: () => void;
 
-  // Chart builder
-  chartTypeId: string;
-  setChartTypeId: (id: string) => void;
-  slots: SlotMap;
-  setSlot: (name: string, column: string, type: string) => void;
-  clearSlot: (name: string) => void;
-  resetSlots: () => void;
-  extras: ExtraMap;
-  setExtra: (name: string, value: number | string) => void;
-  setExtras: (e: ExtraMap) => void;
-
-  // Chart canvas
-  currentChart: ChartSpec;
-  setCurrentChart: (spec: ChartSpec) => void;
-
   // Error toast
   errorMessage: string | null;
   setError: (msg: string | null) => void;
+
+  // Viz panel state (shared across cells — only one viz panel open at a time)
+  vizCellId: string | null;
+  chartTypeId: string;
+  slots: SlotMap;
+  extras: ExtraMap;
+  openVizPanel: (cellId: string, chartTypeId?: string) => void;
+  closeVizPanel: () => void;
+  setChartTypeId: (id: string) => void;
+  setSlot: (name: string, column: string, type: string) => void;
+  clearSlot: (name: string) => void;
+  setExtra: (name: string, value: number | string) => void;
+  setExtras: (e: ExtraMap) => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -52,9 +39,17 @@ export const useUIStore = create<UIState>((set) => ({
   openDialog: (op) => set({ dialogOp: op }),
   closeDialog: () => set({ dialogOp: null }),
 
+  errorMessage: null,
+  setError: (msg) => set({ errorMessage: msg }),
+
+  vizCellId: null,
   chartTypeId: "viz_histogram",
-  setChartTypeId: (id) => set({ chartTypeId: id, slots: {}, extras: {} }),
   slots: {},
+  extras: {},
+  openVizPanel: (cellId, chartTypeId) =>
+    set({ vizCellId: cellId, slots: {}, extras: {}, ...(chartTypeId ? { chartTypeId } : {}) }),
+  closeVizPanel: () => set({ vizCellId: null, slots: {}, extras: {} }),
+  setChartTypeId: (id) => set({ chartTypeId: id, slots: {}, extras: {} }),
   setSlot: (name, column, type) =>
     set((s) => ({ slots: { ...s.slots, [name]: { column, type } } })),
   clearSlot: (name) =>
@@ -63,15 +58,7 @@ export const useUIStore = create<UIState>((set) => ({
       delete next[name];
       return { slots: next };
     }),
-  resetSlots: () => set({ slots: {}, extras: {} }),
-  extras: {},
   setExtra: (name, value) =>
     set((s) => ({ extras: { ...s.extras, [name]: value } })),
   setExtras: (e) => set({ extras: e }),
-
-  currentChart: null,
-  setCurrentChart: (spec) => set({ currentChart: spec }),
-
-  errorMessage: null,
-  setError: (msg) => set({ errorMessage: msg }),
 }));

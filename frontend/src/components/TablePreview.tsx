@@ -1,7 +1,7 @@
 import clsx from "clsx";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { useHistory, usePreview, useSchema } from "@/api/hooks";
+import { usePreview, useSchema } from "@/api/hooks";
 import type { ColumnType } from "@/api/types";
 import { formatCellValue, typeBadge } from "@/lib/format";
 
@@ -15,23 +15,15 @@ const TYPE_BADGE_BG: Record<ColumnType, string> = {
 
 const PAGE_SIZE = 50;
 
-/**
- * Top-PAGE_SIZE rows of the current state, with prev/next/first/last
- * pagination. Page resets to 0 whenever the current History state id
- * changes (i.e. on apply / goto / branch).
- */
-export function TablePreview() {
+interface TablePreviewProps {
+  stateId: string;
+}
+
+export function TablePreview({ stateId }: TablePreviewProps) {
   const [offset, setOffset] = useState(0);
-  const { data: history } = useHistory(true);
-  const currentId = history?.current_id;
 
-  // Reset to page 0 when the user navigates / applies an op.
-  useEffect(() => {
-    if (currentId) setOffset(0);
-  }, [currentId]);
-
-  const { data: preview, isFetching } = usePreview(true, PAGE_SIZE, offset);
-  const { data: schema } = useSchema(true);
+  const { data: preview, isFetching } = usePreview(stateId, PAGE_SIZE, offset);
+  const { data: schema } = useSchema(stateId);
 
   if (!preview) {
     return (
@@ -54,7 +46,7 @@ export function TablePreview() {
   const lastPageOffset = Math.max(0, Math.floor((total - 1) / PAGE_SIZE) * PAGE_SIZE);
 
   return (
-    <section className="bg-panel border border-border rounded-lg m-2 shadow-card overflow-hidden">
+    <section className="bg-panel border border-border rounded-lg shadow-card overflow-hidden">
       <header className="flex items-center justify-between gap-3 px-3.5 py-2.5
                          bg-panel2 border-b border-border flex-wrap">
         <h3 className="text-[11px] uppercase tracking-[1.4px] text-textmute font-semibold">
@@ -84,7 +76,7 @@ export function TablePreview() {
       </header>
 
       <div className={clsx(
-        "max-h-[480px] overflow-auto bg-panel transition-opacity",
+        "max-h-[400px] overflow-auto bg-panel transition-opacity",
         isFetching && "opacity-70"
       )}>
         <table className="w-full border-separate border-spacing-0 font-mono text-[12px]">

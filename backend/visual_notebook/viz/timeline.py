@@ -49,6 +49,8 @@ def timeline(df: pl.DataFrame, params: dict) -> dict:
             "symbolSize": 5,
             "smooth": False,
         }],
+        "_x": x_col,
+        "_y": y_col,
     }
 
 

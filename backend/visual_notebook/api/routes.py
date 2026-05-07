@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import io
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 
 from visual_notebook.api.deps import Session, get_session
@@ -80,23 +80,32 @@ def _require_history(sess: Session):
 
 
 @router.get("/schema", response_model=SchemaResponse)
-def schema(sess: Session = Depends(get_session)) -> SchemaResponse:
-    history = _require_history(sess)
-    return SchemaResponse(columns=schema_with_dtypes(history.current.lf))
+def schema(
+    state_id: str | None = Query(None),
+    sess: Session = Depends(get_session),
+) -> SchemaResponse:
+    _require_history(sess)
+    lf = sess.controller.schema_for(state_id)
+    return SchemaResponse(columns=schema_with_dtypes(lf))
 
 
 @router.get("/preview", response_model=PreviewResponse)
 def preview(
     n: int = 50,
     offset: int = 0,
+    state_id: str | None = Query(None),
     sess: Session = Depends(get_session),
 ) -> PreviewResponse:
-    history = _require_history(sess)
-    payload = sess.controller.preview(n=n, offset=offset)
+    _require_history(sess)
+    payload = sess.controller.preview(n=n, offset=offset, state_id=state_id)
+    if state_id:
+        total = sess.controller.state_row_count(state_id)
+    else:
+        total = sess.controller.history.current.count  # type: ignore[union-attr]
     return PreviewResponse(
         columns=payload["columns"],
         rows=payload["rows"],
-        total=history.current.count,
+        total=total,
         shown=len(payload["rows"]),
         offset=payload["offset"],
     )
@@ -104,11 +113,14 @@ def preview(
 
 @router.get("/column-stats", response_model=ColumnStatsResponse)
 def get_column_stats(
-    column: str, sess: Session = Depends(get_session)
+    column: str,
+    state_id: str | None = Query(None),
+    sess: Session = Depends(get_session),
 ) -> ColumnStatsResponse:
-    history = _require_history(sess)
+    _require_history(sess)
+    lf = sess.controller.column_stats_for(column, state_id)
     try:
-        stats = column_stats(history.current.lf, column)
+        stats = column_stats(lf, column)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     return ColumnStatsResponse(
@@ -136,7 +148,7 @@ def execute(
     if not sess.controller.has_data:
         raise HTTPException(status_code=400, detail="No dataset loaded.")
     try:
-        result = sess.controller.execute(req.op_id, req.params)
+        result = sess.controller.execute(req.op_id, req.params, req.from_state_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except ValueError as exc:
@@ -178,10 +190,13 @@ def history_payload(sess: Session = Depends(get_session)) -> HistoryResponse:
 # ── export ─────────────────────────────────────────────────────────────
 
 @router.get("/export")
-def export(sess: Session = Depends(get_session)):
+def export(
+    state_id: str | None = Query(None),
+    sess: Session = Depends(get_session),
+):
     if not sess.controller.has_data:
         raise HTTPException(status_code=400, detail="No dataset loaded.")
-    data = sess.controller.export_csv()
+    data = sess.controller.export_csv(state_id=state_id)
     name = (sess.controller.dataset_name or "export") + ".csv"
     return StreamingResponse(
         io.BytesIO(data),

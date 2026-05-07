@@ -48,6 +48,8 @@ def heatmap(df: pl.DataFrame, params: dict) -> dict:
 
     x_labels, x_categories = _bin_column(df, x_col, schema[x_col], bins)
     y_labels, y_categories = _bin_column(df, y_col, schema[y_col], bins)
+    x_col_type, x_bin_edges = _col_filter_info(df, x_col, schema[x_col], bins, len(x_categories))
+    y_col_type, y_bin_edges = _col_filter_info(df, y_col, schema[y_col], bins, len(y_categories))
 
     work_data: dict[str, list] = {"_x": x_labels, "_y": y_labels}
     if value_col:
@@ -152,6 +154,12 @@ def heatmap(df: pl.DataFrame, params: dict) -> dict:
                 },
             },
         }],
+        "_x": x_col,
+        "_y": y_col,
+        "_xColType": x_col_type,
+        "_yColType": y_col_type,
+        "_xBinEdges": x_bin_edges,
+        "_yBinEdges": y_bin_edges,
     }
 
 
@@ -213,6 +221,33 @@ def _temporal_bins(s: pl.Series, n_bins: int) -> tuple[list, list[str]]:
     indices = np.clip(np.digitize(int_arr, edges[1:-1]), 0, n_bins - 1)
     labels = [cats[indices[i]] if valid_mask[i] else None for i in range(len(s))]
     return labels, cats
+
+
+def _col_filter_info(
+    df: pl.DataFrame, col: str, dtype: pl.DataType, bins: int, n_cats: int
+) -> tuple[str, list | None]:
+    """Return (col_type, bin_edges_or_None) for frontend filter computation."""
+    if dtype.is_numeric():
+        arr = df.get_column(col).cast(pl.Float64, strict=False).to_numpy()
+        finite = arr[~np.isnan(arr)]
+        if finite.size == 0 or n_cats == 0:
+            return "numeric", None
+        mn, mx = float(finite.min()), float(finite.max())
+        if mn == mx:
+            return "numeric", [mn, mx]
+        edges = np.linspace(mn, mx, n_cats + 1).tolist()
+        return "numeric", edges
+    if dtype.is_temporal():
+        s = df.get_column(col)
+        int_arr = s.cast(pl.Int64, strict=False).to_numpy().astype(float)
+        valid = int_arr[~np.isnan(int_arr)]
+        if valid.size == 0 or n_cats == 0:
+            return "temporal", None
+        mn_i, mx_i = int(valid.min()), int(valid.max())
+        edge_ints = np.linspace(mn_i, mx_i, n_cats + 1).astype(np.int64)
+        edge_series = pl.Series(edge_ints).cast(s.dtype, strict=False)
+        return "temporal", [_fmt_temporal(v) for v in edge_series.to_list()]
+    return "categorical", None
 
 
 def _fmt_temporal(v: Any) -> str:

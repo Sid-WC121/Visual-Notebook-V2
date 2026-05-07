@@ -1,0 +1,388 @@
+import ReactECharts from "echarts-for-react";
+import React, { useCallback, useRef, useState } from "react";
+
+import { useBranchFrom } from "@/api/hooks";
+import type { ChartCellData, TableCellData } from "@/api/types";
+import { useNotebookStore } from "@/store/notebook";
+
+interface ChartCellViewProps {
+  cell: ChartCellData;
+  cellIndex: number;
+}
+
+interface FilterOp {
+  op_id: string;
+  params: Record<string, unknown>;
+}
+
+export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
+  const echartsRef = useRef<ReactECharts>(null);
+  const branchFrom = useBranchFrom();
+  const appendCell = useNotebookStore((s) => s.appendCellAfterIndex);
+  const truncateFrom = useNotebookStore((s) => s.truncateFrom);
+  const [filtering, setFiltering] = useState(false);
+  const [filterHint, setFilterHint] = useState<string | null>(null);
+  const [timelineRange, setTimelineRange] = useState<{ min: string; max: string; xCol: string } | null>(null);
+
+  const applyFilter = useCallback(
+    async (ops: FilterOp[]) => {
+      setFiltering(true);
+      setFilterHint(null);
+      let currentStateId = cell.sourceStateId;
+      let lastCount = 0;
+      let lastDesc = "";
+      try {
+        for (const op of ops) {
+          const result = await branchFrom.mutateAsync({
+            state_id: currentStateId,
+            op_id: op.op_id,
+            params: op.params,
+          });
+          if (result.state_id) currentStateId = result.state_id;
+          if (result.count !== undefined) lastCount = result.count;
+          if (result.description) lastDesc = result.description;
+        }
+        const desc = lastDesc || ops.map((o) => o.op_id).join(" + ");
+        const newCell: TableCellData = {
+          id: crypto.randomUUID(),
+          type: "table",
+          stateId: currentStateId,
+          description: desc,
+          rowCount: lastCount,
+          lineage: [...cell.lineage, desc],
+        };
+        appendCell(cellIndex, newCell);
+      } finally {
+        setFiltering(false);
+      }
+    },
+    [cell.sourceStateId, cell.lineage, cellIndex, branchFrom, appendCell]
+  );
+
+  // Build the merged spec: add brush for scatter, dataZoom for timeline
+  const spec = buildInteractiveSpec(cell.opId, cell.spec);
+
+  const onEvents = buildEventHandlers(cell.opId, cell.spec, applyFilter, setFilterHint, setTimelineRange);
+
+  const chartTitle =
+    (cell.spec?.title as { text?: string } | undefined)?.text ?? "Chart";
+
+  const exportPng = () => {
+    const instance = echartsRef.current?.getEchartsInstance();
+    if (!instance) return;
+    const url = instance.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: "#fff" });
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${chartTitle.replace(/\s+/g, "_")}.png`;
+    a.click();
+  };
+
+  return (
+    <div className="bg-panel border border-border rounded-lg shadow-card overflow-hidden">
+      <header className="flex items-start justify-between gap-3 px-3.5 py-2.5
+                         bg-panel2 border-b border-border">
+        <div className="flex flex-col gap-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] uppercase tracking-[1.4px] text-accent font-semibold flex-shrink-0">
+              ▦ Grafico
+            </span>
+            <span className="text-[12px] text-textdim">{chartTitle}</span>
+          </div>
+          {cell.lineage.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {cell.lineage.map((step, i) => (
+                <span
+                  key={i}
+                  className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px]
+                             bg-indigo-50 text-indigo-700 font-mono border border-indigo-100"
+                >
+                  {step}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-3 ml-auto">
+          {filtering && (
+            <span className="text-[11px] text-textmute animate-pulse">Filtrando…</span>
+          )}
+          {filterHint && !filtering && (
+            <span className="text-[11px] text-textdim">{filterHint}</span>
+          )}
+          <button
+            onClick={exportPng}
+            title="Esporta come PNG"
+            className="text-[11px] text-textmute hover:text-text transition-colors px-1"
+          >
+            ↓ PNG
+          </button>
+          <button
+            onClick={() => truncateFrom(cellIndex)}
+            title="Elimina questa cella e quelle sotto"
+            className="text-[11px] text-textmute hover:text-red-600 transition-colors px-1"
+          >
+            ✕
+          </button>
+        </div>
+      </header>
+
+      <div className="relative">
+        {filtering && (
+          <div className="absolute inset-0 bg-white/50 z-10 flex items-center justify-center">
+            <span className="text-[12px] text-accent font-medium">Applicando filtro…</span>
+          </div>
+        )}
+        <ReactECharts
+          ref={echartsRef}
+          option={spec}
+          notMerge
+          style={{ height: 380, width: "100%" }}
+          onEvents={onEvents}
+        />
+      </div>
+
+      <div className="px-3.5 py-2 border-t border-border bg-panel2 flex items-center justify-between gap-3">
+        <FilterInstruction opId={cell.opId} />
+        {cell.opId === "viz_timeline" && (
+          <button
+            onClick={() => {
+              const xCol = cell.spec._x as string | undefined;
+              if (!xCol) return;
+              const range = timelineRange ?? readZoomRange(echartsRef, xCol);
+              if (!range) return;
+              applyFilter([{ op_id: "filter_range", params: { column: range.xCol, min: range.min, max: range.max } }]);
+            }}
+            disabled={filtering}
+            className="flex-shrink-0 px-3 py-1 rounded-md text-[11px] font-medium
+                       bg-accent text-white hover:bg-indigo-700 transition-colors disabled:opacity-50"
+          >
+            {filtering ? "Filtrando…" : timelineRange ? `Applica: ${timelineRange.min} → ${timelineRange.max}` : "Applica filtro"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Interactive spec builder ──────────────────────────────────────────
+
+function buildInteractiveSpec(opId: string, spec: Record<string, unknown>) {
+  if (opId === "viz_scatter") {
+    return {
+      ...spec,
+      brush: {
+        toolbox: ["rect", "polygon", "clear"],
+        brushStyle: { borderWidth: 1, color: "rgba(79,70,229,0.1)", borderColor: "#4f46e5" },
+      },
+      toolbox: {
+        feature: {
+          brush: { type: ["rect", "polygon", "clear"] },
+        },
+        right: 8,
+        top: 8,
+      },
+    };
+  }
+  if (opId === "viz_timeline") {
+    return {
+      ...spec,
+      dataZoom: [
+        {
+          type: "slider",
+          xAxisIndex: 0,
+          bottom: 4,
+          height: 20,
+          borderColor: "#e2e8f0",
+          fillerColor: "rgba(79,70,229,0.1)",
+          handleStyle: { color: "#4f46e5" },
+          moveHandleStyle: { color: "#4f46e5" },
+          textStyle: { color: "#64748b", fontSize: 10 },
+        },
+      ],
+      grid: { ...(spec.grid as object ?? {}), bottom: 60 },
+    };
+  }
+  return spec;
+}
+
+// ── Event handlers per chart type ─────────────────────────────────────
+
+function buildEventHandlers(
+  opId: string,
+  spec: Record<string, unknown>,
+  applyFilter: (ops: FilterOp[]) => void,
+  setFilterHint: (hint: string | null) => void,
+  setTimelineRange?: (r: { min: string; max: string; xCol: string } | null) => void,
+): Record<string, (params: unknown) => void> {
+  if (opId === "viz_histogram") {
+    return {
+      click: (params) => {
+        const p = params as { dataIndex: number };
+        const edges = spec._binEdges as number[] | undefined;
+        const col = spec._column as string | undefined;
+        if (!edges || !col) return;
+        const min = edges[p.dataIndex];
+        const max = edges[p.dataIndex + 1];
+        if (min === undefined || max === undefined) return;
+        setFilterHint(`Filtering ${col}: [${min.toFixed(2)}, ${max.toFixed(2)}]`);
+        applyFilter([{ op_id: "filter_range", params: { column: col, min, max } }]);
+      },
+      mouseover: (params) => {
+        const p = params as { dataIndex: number };
+        const edges = spec._binEdges as number[] | undefined;
+        const col = spec._column as string | undefined;
+        if (!edges || !col) return;
+        const min = edges[p.dataIndex];
+        const max = edges[p.dataIndex + 1];
+        if (min !== undefined && max !== undefined) {
+          setFilterHint(`Click to filter: ${col} ∈ [${min.toFixed(2)}, ${max.toFixed(2)}]`);
+        }
+      },
+      mouseout: () => setFilterHint(null),
+    };
+  }
+
+  if (opId === "viz_bar_topn") {
+    return {
+      click: (params) => {
+        const p = params as { name: string };
+        const col = spec._column as string | undefined;
+        if (!col || !p.name) return;
+        setFilterHint(`Filtering ${col} = "${p.name}"`);
+        applyFilter([{ op_id: "filter_in_values", params: { column: col, values: [p.name] } }]);
+      },
+      mouseover: (params) => {
+        const p = params as { name: string };
+        const col = spec._column as string | undefined;
+        if (!col || !p.name) return;
+        setFilterHint(`Click to filter: ${col} = "${p.name}"`);
+      },
+      mouseout: () => setFilterHint(null),
+    };
+  }
+
+  if (opId === "viz_scatter") {
+    return {
+      brushSelected: (params) => {
+        const p = params as {
+          batch: { selected: { seriesIndex: number; dataIndex: number[] }[] }[];
+        };
+        const selected = p.batch?.[0]?.selected?.[0];
+        if (!selected || selected.dataIndex.length === 0) return;
+
+        const xCol = spec._x as string | undefined;
+        const yCol = spec._y as string | undefined;
+        if (!xCol || !yCol) return;
+
+        const series = (spec.series as { data: [number, number][] }[])[0];
+        if (!series?.data) return;
+
+        const pts = selected.dataIndex.map((i) => series.data[i]).filter(Boolean);
+        if (pts.length === 0) return;
+
+        const xMin = Math.min(...pts.map((pt) => pt[0]));
+        const xMax = Math.max(...pts.map((pt) => pt[0]));
+        const yMin = Math.min(...pts.map((pt) => pt[1]));
+        const yMax = Math.max(...pts.map((pt) => pt[1]));
+
+        setFilterHint(`Filtering ${pts.length} points selected`);
+        applyFilter([
+          { op_id: "filter_range", params: { column: xCol, min: xMin, max: xMax } },
+          { op_id: "filter_range", params: { column: yCol, min: yMin, max: yMax } },
+        ]);
+      },
+    };
+  }
+
+  if (opId === "viz_timeline") {
+    return {
+      datazoom: (params) => {
+        const p = params as {
+          startValue?: unknown; endValue?: unknown;
+          batch?: { startValue?: unknown; endValue?: unknown }[];
+        };
+        const xCol = spec._x as string | undefined;
+        if (!xCol) return;
+        const raw = p.batch?.[0] ?? p;
+        if (raw.startValue === undefined || raw.endValue === undefined) return;
+        const toDate = (v: unknown) =>
+          typeof v === "number" ? new Date(v).toISOString().split("T")[0] : String(v);
+        const min = toDate(raw.startValue);
+        const max = toDate(raw.endValue);
+        setFilterHint(`${xCol}: ${min} → ${max}`);
+        setTimelineRange?.({ min, max, xCol });
+      },
+    };
+  }
+
+  if (opId === "viz_heatmap") {
+    return {
+      click: (params) => {
+        const p = params as { data: [number, number, number] };
+        const xCol = spec._x as string | undefined;
+        const yCol = spec._y as string | undefined;
+        if (!xCol || !yCol || !p.data) return;
+        const xCategories = (spec.xAxis as { data?: string[] } | undefined)?.data ?? [];
+        const yCategories = (spec.yAxis as { data?: string[] } | undefined)?.data ?? [];
+        const xIdx = p.data[0];
+        const yIdx = p.data[1];
+        const xVal = xCategories[xIdx];
+        const yVal = yCategories[yIdx];
+        if (xVal === undefined || yVal === undefined) return;
+
+        const xType = spec._xColType as string | undefined;
+        const yType = spec._yColType as string | undefined;
+        const xEdges = spec._xBinEdges as unknown[] | undefined;
+        const yEdges = spec._yBinEdges as unknown[] | undefined;
+
+        const makeOp = (col: string, idx: number, colType: string | undefined, edges: unknown[] | undefined, label: string) => {
+          if ((colType === "numeric" || colType === "temporal") && edges) {
+            return { op_id: "filter_range", params: { column: col, min: edges[idx], max: edges[idx + 1] } };
+          }
+          return { op_id: "filter_equals", params: { column: col, value: label } };
+        };
+
+        setFilterHint(`Filtering ${xCol}="${xVal}", ${yCol}="${yVal}"`);
+        applyFilter([
+          makeOp(xCol, xIdx, xType, xEdges, xVal),
+          makeOp(yCol, yIdx, yType, yEdges, yVal),
+        ]);
+      },
+    };
+  }
+
+  return {};
+}
+
+// ── Read current zoom from ECharts instance ───────────────────────────
+
+function readZoomRange(
+  ref: React.RefObject<ReactECharts>,
+  xCol: string,
+): { min: string; max: string; xCol: string } | null {
+  const instance = ref.current?.getEchartsInstance();
+  if (!instance) return null;
+  const option = instance.getOption() as { dataZoom?: { startValue?: unknown; endValue?: unknown }[] };
+  const dz = option.dataZoom?.[0];
+  if (!dz || dz.startValue === undefined || dz.endValue === undefined) return null;
+  const toDate = (v: unknown) =>
+    typeof v === "number" ? new Date(v).toISOString().split("T")[0] : String(v);
+  return { min: toDate(dz.startValue), max: toDate(dz.endValue), xCol };
+}
+
+// ── Filter instruction hint ───────────────────────────────────────────
+
+function FilterInstruction({ opId }: { opId: string }) {
+  const hints: Record<string, string> = {
+    viz_histogram: "Clicca su una barra per filtrare i dati di quel bin.",
+    viz_bar_topn: "Clicca su una barra per filtrare per quella categoria.",
+    viz_scatter: "Usa il rettangolo o il lasso (toolbox in alto a destra) per selezionare punti e filtrare.",
+    viz_timeline: "Usa lo slider per selezionare un intervallo, poi clicca Applica.",
+    viz_heatmap: "Clicca su una cella per filtrare per quella combinazione di valori.",
+  };
+  const hint = hints[opId];
+  if (!hint) return null;
+  return (
+    <p className="text-[11px] text-textmute italic">{hint}</p>
+  );
+}

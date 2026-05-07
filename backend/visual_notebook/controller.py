@@ -54,9 +54,11 @@ class Controller:
 
     # ── operation dispatch ─────────────────────────────────────────
 
-    def execute(self, op_id: str, params: dict) -> dict[str, Any]:
+    def execute(self, op_id: str, params: dict, from_state_id: str | None = None) -> dict[str, Any]:
         """Run an operation. Returns a structured payload describing the result."""
         history = self._require_history()
+        if from_state_id is not None:
+            history.goto(from_state_id)
         op = get_operation(op_id)
         try:
             if op.kind == "data":
@@ -111,23 +113,39 @@ class Controller:
 
     # ── exports ────────────────────────────────────────────────────
 
-    def export_csv(self) -> bytes:
-        df = self._require_history().current.lf.collect()
+    def export_csv(self, state_id: str | None = None) -> bytes:
+        history = self._require_history()
+        lf = history.find(state_id).lf if state_id else history.current.lf
+        df = lf.collect()
         buf = df.write_csv()
         return buf.encode("utf-8") if isinstance(buf, str) else buf
 
     # ── snapshot helpers (consumed by API layer) ───────────────────
 
-    def preview(self, n: int = 50, offset: int = 0) -> dict:
-        """Return a window of rows: `[offset, offset+n)` of the current state."""
+    def preview(self, n: int = 50, offset: int = 0, state_id: str | None = None) -> dict:
+        """Return a window of rows: `[offset, offset+n)` of the given state (or current)."""
         history = self._require_history()
         offset = max(0, int(offset))
         n = max(1, int(n))
-        df = history.current.lf.slice(offset, n).collect()
+        lf = history.find(state_id).lf if state_id else history.current.lf
+        df = lf.slice(offset, n).collect()
         rows = []
         for row in df.iter_rows():
             rows.append([_jsonify(v) for v in row])
         return {"columns": list(df.columns), "rows": rows, "offset": offset}
+
+    def state_row_count(self, state_id: str) -> int:
+        return self._require_history().find(state_id).count
+
+    def schema_for(self, state_id: str | None = None):
+        history = self._require_history()
+        lf = history.find(state_id).lf if state_id else history.current.lf
+        return lf
+
+    def column_stats_for(self, column: str, state_id: str | None = None):
+        history = self._require_history()
+        lf = history.find(state_id).lf if state_id else history.current.lf
+        return lf
 
     def history_payload(self) -> dict:
         history = self._require_history()

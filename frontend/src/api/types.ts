@@ -103,3 +103,25 @@ export interface MapPayload {
   points: [number, number][];
   error?: string;
 }
+
+// ── Notebook cell model ───────────────────────────────────────────────
+
+export interface TableCellData {
+  id: string;
+  type: "table";
+  stateId: string;
+  description: string;
+  rowCount: number;
+  lineage: string[];
+}
+
+export interface ChartCellData {
+  id: string;
+  type: "chart";
+  opId: string;
+  spec: Record<string, unknown>;
+  sourceStateId: string;
+  lineage: string[];
+}
+
+export type CellData = TableCellData | ChartCellData;

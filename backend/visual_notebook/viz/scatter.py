@@ -52,4 +52,6 @@ def scatter(df: pl.DataFrame, params: dict) -> dict:
                 "borderWidth": 0.5,
             },
         }],
+        "_x": x_col,
+        "_y": y_col,
     }

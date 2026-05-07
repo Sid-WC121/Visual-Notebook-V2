@@ -67,6 +67,8 @@ def histogram(df: pl.DataFrame, params: dict) -> dict:
             "itemStyle": {"color": INDIGO, "borderRadius": [4, 4, 0, 0]},
             "barCategoryGap": "12%",
         }],
+        "_binEdges": edges.tolist(),
+        "_column": column,
     }
 
 

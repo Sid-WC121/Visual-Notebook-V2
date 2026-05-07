@@ -46,7 +46,7 @@ export function Header({ totalRows }: Props) {
                          bg-panel border border-border hover:bg-panel2
                          hover:border-border2 transition-colors text-text"
             >
-              Load different file
+              Change file
             </button>
           </>
         ) : (

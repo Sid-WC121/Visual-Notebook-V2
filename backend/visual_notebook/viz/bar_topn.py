@@ -72,6 +72,7 @@ def bar_topn(df: pl.DataFrame, params: dict) -> dict:
                 "fontWeight": "500",
             },
         }],
+        "_column": column,
     }
 
 
