@@ -1,5 +1,5 @@
 import ReactECharts from "echarts-for-react";
-import React, { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useBranchFrom } from "@/api/hooks";
 import type { ChartCellData, TableCellData } from "@/api/types";
@@ -59,10 +59,56 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
     [cell.sourceStateId, cell.lineage, cellIndex, branchFrom, appendCell]
   );
 
+  // Auto-apply timeline filter 700 ms after the slider stops moving
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (cell.opId !== "viz_timeline" || !timelineRange || filtering) return;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      applyFilter([{ op_id: "filter_range", params: { column: timelineRange.xCol, min: timelineRange.min, max: timelineRange.max } }]);
+    }, 700);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  }, [timelineRange]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Build the merged spec: add brush for scatter, dataZoom for timeline
   const spec = buildInteractiveSpec(cell.opId, cell.spec);
 
-  const onEvents = buildEventHandlers(cell.opId, cell.spec, applyFilter, setFilterHint, setTimelineRange);
+  // For timeline, override datazoom handler inline so we can access echartsRef as fallback
+  const baseEvents = buildEventHandlers(cell.opId, cell.spec, applyFilter, setFilterHint, setTimelineRange);
+  const onEvents = cell.opId === "viz_timeline"
+    ? {
+        ...baseEvents,
+        datazoom: (params: unknown) => {
+          const p = params as {
+            startValue?: unknown; endValue?: unknown;
+            batch?: { startValue?: unknown; endValue?: unknown }[];
+          };
+          const xCol = cell.spec._x as string | undefined;
+          if (!xCol) return;
+
+          // Primary: batch or top-level
+          const raw = p.batch?.[0] ?? p;
+          let sv = raw.startValue;
+          let ev = raw.endValue;
+
+          // Fallback: read from ECharts instance option
+          if (sv === undefined || ev === undefined) {
+            const opt = echartsRef.current?.getEchartsInstance()?.getOption() as
+              { dataZoom?: { startValue?: unknown; endValue?: unknown }[] } | undefined;
+            sv = opt?.dataZoom?.[0]?.startValue;
+            ev = opt?.dataZoom?.[0]?.endValue;
+          }
+
+          if (sv === undefined || ev === undefined) return;
+          const toDate = (v: unknown) =>
+            typeof v === "number" ? new Date(v).toISOString().split("T")[0] : String(v);
+          const min = toDate(sv);
+          const max = toDate(ev);
+          setFilterHint(`${xCol}: ${min} → ${max}`);
+          setTimelineRange({ min, max, xCol });
+        },
+      }
+    : baseEvents;
 
   const chartTitle =
     (cell.spec?.title as { text?: string } | undefined)?.text ?? "Chart";
@@ -143,21 +189,8 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
 
       <div className="px-3.5 py-2 border-t border-border bg-panel2 flex items-center justify-between gap-3">
         <FilterInstruction opId={cell.opId} />
-        {cell.opId === "viz_timeline" && (
-          <button
-            onClick={() => {
-              const xCol = cell.spec._x as string | undefined;
-              if (!xCol) return;
-              const range = timelineRange ?? readZoomRange(echartsRef, xCol);
-              if (!range) return;
-              applyFilter([{ op_id: "filter_range", params: { column: range.xCol, min: range.min, max: range.max } }]);
-            }}
-            disabled={filtering}
-            className="flex-shrink-0 px-3 py-1 rounded-md text-[11px] font-medium
-                       bg-accent text-white hover:bg-indigo-700 transition-colors disabled:opacity-50"
-          >
-            {filtering ? "Filtrando…" : timelineRange ? `Applica: ${timelineRange.min} → ${timelineRange.max}` : "Applica filtro"}
-          </button>
+        {cell.opId === "viz_timeline" && timelineRange && !filtering && (
+          <span className="text-[11px] text-textdim">{timelineRange.min} → {timelineRange.max}</span>
         )}
       </div>
     </div>
@@ -301,14 +334,17 @@ function buildEventHandlers(
           startValue?: unknown; endValue?: unknown;
           batch?: { startValue?: unknown; endValue?: unknown }[];
         };
+        console.log("[tl:datazoom] raw params=", JSON.stringify(p));
         const xCol = spec._x as string | undefined;
         if (!xCol) return;
         const raw = p.batch?.[0] ?? p;
+        console.log("[tl:datazoom] raw.startValue=", raw.startValue, "raw.endValue=", raw.endValue);
         if (raw.startValue === undefined || raw.endValue === undefined) return;
         const toDate = (v: unknown) =>
           typeof v === "number" ? new Date(v).toISOString().split("T")[0] : String(v);
         const min = toDate(raw.startValue);
         const max = toDate(raw.endValue);
+        console.log("[tl:datazoom] setting range:", min, "→", max);
         setFilterHint(`${xCol}: ${min} → ${max}`);
         setTimelineRange?.({ min, max, xCol });
       },
@@ -352,22 +388,6 @@ function buildEventHandlers(
   }
 
   return {};
-}
-
-// ── Read current zoom from ECharts instance ───────────────────────────
-
-function readZoomRange(
-  ref: React.RefObject<ReactECharts>,
-  xCol: string,
-): { min: string; max: string; xCol: string } | null {
-  const instance = ref.current?.getEchartsInstance();
-  if (!instance) return null;
-  const option = instance.getOption() as { dataZoom?: { startValue?: unknown; endValue?: unknown }[] };
-  const dz = option.dataZoom?.[0];
-  if (!dz || dz.startValue === undefined || dz.endValue === undefined) return null;
-  const toDate = (v: unknown) =>
-    typeof v === "number" ? new Date(v).toISOString().split("T")[0] : String(v);
-  return { min: toDate(dz.startValue), max: toDate(dz.endValue), xCol };
 }
 
 // ── Filter instruction hint ───────────────────────────────────────────
