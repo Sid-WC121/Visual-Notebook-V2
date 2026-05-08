@@ -6,7 +6,6 @@ import { useNotebookStore } from "@/store/notebook";
 
 const DATA_OP_ICONS: Record<string, string> = {
   filter_range: "⊂",
-  filter_equals: "=",
   filter_in_values: "∈",
   filter_text_contains: "∋",
   filter_not_null: "≠∅",
@@ -77,9 +76,11 @@ interface OpFormProps {
   parentLineage: string[];
   onBack: () => void;
   onSuccess: (cell: TableCellData | ChartCellData) => void;
+  initialValues?: Record<string, unknown>;
+  submitLabel?: string;
 }
 
-function OpForm({ op, stateId, parentLineage, onBack, onSuccess }: OpFormProps) {
+export function OpForm({ op, stateId, parentLineage, onBack, onSuccess, initialValues, submitLabel }: OpFormProps) {
   const branchFrom = useBranchFrom();
   const { data: schema } = useSchema(stateId);
   const [values, setValues] = useState<Record<string, unknown>>({});
@@ -87,12 +88,13 @@ function OpForm({ op, stateId, parentLineage, onBack, onSuccess }: OpFormProps) 
   useEffect(() => {
     const init: Record<string, unknown> = {};
     for (const p of op.params) {
-      if (p.default !== undefined && p.default !== null) init[p.name] = p.default;
+      if (initialValues?.[p.name] !== undefined) init[p.name] = initialValues[p.name];
+      else if (p.default !== undefined && p.default !== null) init[p.name] = p.default;
       else if (p.kind === "multi_values_from_column") init[p.name] = [];
       else init[p.name] = "";
     }
     setValues(init);
-  }, [op]);
+  }, [op]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const columnParamName = op.params.find((p) => p.kind.startsWith("column"))?.name;
   const chosenColumn = (columnParamName ? values[columnParamName] : "") as string;
@@ -128,6 +130,9 @@ function OpForm({ op, stateId, parentLineage, onBack, onSuccess }: OpFormProps) 
               description: desc,
               rowCount: data.count ?? 0,
               lineage: [...parentLineage, desc],
+              sourceStateId: stateId,
+              opId: op.id,
+              opParams: values,
             });
           }
         },
@@ -175,7 +180,7 @@ function OpForm({ op, stateId, parentLineage, onBack, onSuccess }: OpFormProps) 
                    bg-accent border border-accent text-white
                    hover:bg-indigo-700 transition-colors disabled:opacity-50"
       >
-        {branchFrom.isPending ? "Applicando…" : "Applica"}
+        {branchFrom.isPending ? "Applicando…" : (submitLabel ?? "Applica")}
       </button>
     </div>
   );

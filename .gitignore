@@ -58,3 +58,11 @@ coverage.*
 # Misc
 *.bak
 *.swp
+
+# Claude
+.claude
+.playwright-mcp
+.mcp.json
+CLAUDE.md
+
+.gitignore

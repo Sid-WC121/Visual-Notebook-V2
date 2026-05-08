@@ -106,6 +106,11 @@ export interface MapPayload {
 
 // ── Notebook cell model ───────────────────────────────────────────────
 
+export interface FilterOp {
+  op_id: string;
+  params: Record<string, unknown>;
+}
+
 export interface TableCellData {
   id: string;
   type: "table";
@@ -113,6 +118,10 @@ export interface TableCellData {
   description: string;
   rowCount: number;
   lineage: string[];
+  sourceStateId?: string;
+  opId?: string;
+  opParams?: Record<string, unknown>;
+  filterOps?: FilterOp[];
 }
 
 export interface ChartCellData {
@@ -122,6 +131,7 @@ export interface ChartCellData {
   spec: Record<string, unknown>;
   sourceStateId: string;
   lineage: string[];
+  vizParams?: Record<string, unknown>;
 }
 
 export type CellData = TableCellData | ChartCellData;

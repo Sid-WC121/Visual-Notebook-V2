@@ -81,10 +81,6 @@ def _filter_range(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     return lf.filter((pl.col(col) >= min_val) & (pl.col(col) <= max_val))
 
 
-def _filter_equals(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
-    return lf.filter(pl.col(p["column"]).cast(pl.Utf8) == str(p["value"]))
-
-
 def _filter_in_values(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     values = p["values"] or []
     if not values:
@@ -199,11 +195,7 @@ OPERATIONS: list[Operation] = [
         ParamSpec("min", "number", "Min", default=0, depends_on="column"),
         ParamSpec("max", "number", "Max", default=100, depends_on="column"),
     ], _filter_range),
-    Operation("filter_equals", "Filter by value (equals)", "Filter", "data", [
-        ParamSpec("column", "column_categorical", "Column"),
-        ParamSpec("value", "value_from_column", "Value", depends_on="column"),
-    ], _filter_equals),
-    Operation("filter_in_values", "Filter by multiple values (in)", "Filter", "data", [
+    Operation("filter_in_values", "Filtro per valori", "Filter", "data", [
         ParamSpec("column", "column_categorical", "Column"),
         ParamSpec("values", "multi_values_from_column", "Values", depends_on="column"),
     ], _filter_in_values),
@@ -295,8 +287,6 @@ def format_description(op: Operation, params: dict) -> str:
         return f"Rename {params['column']} → {params['new_name']}"
     if op.id == "filter_range":
         return f"{params['column']} ∈ [{params['min']}, {params['max']}]"
-    if op.id == "filter_equals":
-        return f"{params['column']} = {params['value']!r}"
     if op.id == "filter_in_values":
         vals = params.get("values") or []
         sample = ", ".join(str(v) for v in vals[:3])

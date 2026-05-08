@@ -1,14 +1,15 @@
 import clsx from "clsx";
 import { useState } from "react";
 
+import { useCascadeUpdate, useOperations } from "@/api/hooks";
 import type { TableCellData } from "@/api/types";
 import { useNotebookStore } from "@/store/notebook";
 import { useUIStore } from "@/store/ui";
-import { ManipulationPanel } from "./ManipulationPanel";
+import { ManipulationPanel, OpForm } from "./ManipulationPanel";
 import { TablePreview } from "./TablePreview";
 import { VisualizationPanel } from "./VisualizationPanel";
 
-type PanelMode = "none" | "manipulation" | "visualization";
+type PanelMode = "none" | "manipulation" | "visualization" | "edit";
 
 interface TableCellViewProps {
   cell: TableCellData;
@@ -19,8 +20,11 @@ interface TableCellViewProps {
 export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
   const [panel, setPanel] = useState<PanelMode>("none");
   const truncateFrom = useNotebookStore((s) => s.truncateFrom);
+  const cells = useNotebookStore((s) => s.cells);
   const openVizPanel = useUIStore((s) => s.openVizPanel);
   const closeVizPanel = useUIStore((s) => s.closeVizPanel);
+  const cascadeUpdate = useCascadeUpdate();
+  const { data: ops } = useOperations();
 
   const handleOpenPanel = (mode: PanelMode) => {
     if (panel === mode) {
@@ -128,6 +132,21 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
             <span className="text-[14px]">▦</span>
             + Visualizzazione
           </button>
+          {!isRoot && cell.opId && (
+            <button
+              onClick={() => handleOpenPanel("edit")}
+              className={clsx(
+                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border",
+                "text-[12px] font-medium transition-colors",
+                panel === "edit"
+                  ? "bg-accent border-accent text-white"
+                  : "bg-panel border-border text-textmute hover:bg-panel2 hover:border-border2"
+              )}
+            >
+              <span className="text-[13px]">✎</span>
+              Modifica
+            </button>
+          )}
         </div>
 
         {/* Inline panel */}
@@ -136,7 +155,7 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
                           border-l-4 border-l-accent">
             <div className="flex items-center justify-between mb-3">
               <span className="text-[11px] uppercase tracking-[1px] font-semibold text-accent">
-                {panel === "manipulation" ? "Manipolazione dati" : "Visualizzazione"}
+                {panel === "manipulation" ? "Manipolazione dati" : panel === "edit" ? "Modifica operazione" : "Visualizzazione"}
               </span>
               <button
                 onClick={handleClose}
@@ -159,6 +178,35 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
                 cellIndex={cellIndex}
                 onClose={handleClose}
               />
+            )}
+            {panel === "edit" && cell.opId && cell.sourceStateId && (() => {
+              const op = ops?.operations.find((o) => o.id === cell.opId);
+              if (!op) return <p className="text-[12px] text-textmute">Operazione non trovata.</p>;
+              return (
+                <OpForm
+                  op={op}
+                  stateId={cell.sourceStateId}
+                  parentLineage={cell.lineage.slice(0, -1)}
+                  initialValues={cell.opParams}
+                  submitLabel="Aggiorna"
+                  onBack={handleClose}
+                  onSuccess={(newCell) => {
+                    if (newCell.type !== "table") return;
+                    cascadeUpdate.mutate(
+                      { cells, fromIndex: cellIndex, newEditedCell: newCell },
+                      { onSuccess: handleClose }
+                    );
+                  }}
+                />
+              );
+            })()}
+            {cascadeUpdate.isPending && panel === "edit" && (
+              <p className="text-[11px] text-textmute mt-2">Aggiornamento in cascata…</p>
+            )}
+            {cascadeUpdate.error && panel === "edit" && (
+              <p className="text-[11px] text-red-600 mt-2">
+                {(cascadeUpdate.error as Error).message}
+              </p>
             )}
           </div>
         )}

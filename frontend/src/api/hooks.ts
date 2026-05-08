@@ -6,6 +6,8 @@ import {
 
 import { http } from "./client";
 import type {
+  CellData,
+  ChartCellData,
   ColumnStats,
   ExecuteResponse,
   HistoryResponse,
@@ -13,8 +15,11 @@ import type {
   PreviewResponse,
   SchemaResponse,
   SessionInfo,
+  TableCellData,
   UploadResponse,
 } from "./types";
+import { useNotebookStore } from "@/store/notebook";
+import { useUIStore } from "@/store/ui";
 
 // ── keys ──────────────────────────────────────────────────────────────
 const K = {
@@ -161,6 +166,133 @@ export function useReset() {
     },
     onSuccess: () => {
       qc.invalidateQueries();
+    },
+  });
+}
+
+export function useCascadeUpdate() {
+  const replaceCellsFrom = useNotebookStore((s) => s.replaceCellsFrom);
+
+  return useMutation({
+    mutationFn: async ({
+      cells,
+      fromIndex,
+      newEditedCell,
+    }: {
+      cells: CellData[];
+      fromIndex: number;
+      newEditedCell: TableCellData;
+    }): Promise<void> => {
+      const oldCell = cells[fromIndex] as TableCellData | undefined;
+
+      const oldToNew: Record<string, string> = {};
+      const updatedCells: CellData[] = [];
+
+      // Map old stateId → new stateId (only if an existing cell is being replaced)
+      if (oldCell) oldToNew[oldCell.stateId] = newEditedCell.stateId;
+      updatedCells.push(newEditedCell);
+
+      // Returns the lineage of an already-updated cell by its new stateId, so
+      // downstream cells can rebuild their full lineage from their parent's current one.
+      const getParentLineage = (parentStateId: string): string[] => {
+        const parent = updatedCells.find(
+          (c) => c.type === "table" && (c as TableCellData).stateId === parentStateId
+        );
+        return parent?.type === "table" ? (parent as TableCellData).lineage : [];
+      };
+
+      // Cascade through downstream cells
+      outer: for (let i = fromIndex + 1; i < cells.length; i++) {
+        const cell = cells[i];
+
+        if (cell.type === "table" && cell.opId && cell.sourceStateId) {
+          const parentNewStateId = oldToNew[cell.sourceStateId];
+          if (!parentNewStateId) {
+            updatedCells.push(cell);
+            continue;
+          }
+          try {
+            const { data: result } = await http.post<ExecuteResponse>("/branch", {
+              state_id: parentNewStateId,
+              op_id: cell.opId,
+              params: cell.opParams ?? {},
+            });
+            if (result.kind !== "data" || !result.state_id) { break outer; }
+            oldToNew[cell.stateId] = result.state_id;
+            const ownDesc = result.description ?? cell.description;
+            updatedCells.push({
+              ...cell,
+              stateId: result.state_id,
+              description: ownDesc,
+              rowCount: result.count ?? cell.rowCount,
+              sourceStateId: parentNewStateId,
+              lineage: [...getParentLineage(parentNewStateId), ownDesc],
+            } as TableCellData);
+          } catch { break outer; }
+        } else if (cell.type === "table" && cell.filterOps && cell.sourceStateId) {
+          const parentNewStateId = oldToNew[cell.sourceStateId];
+          if (!parentNewStateId) { updatedCells.push(cell); continue; }
+          let currentId = parentNewStateId;
+          let lastCount = cell.rowCount;
+          let lastDesc = cell.description;
+          try {
+            for (const op of cell.filterOps) {
+              const { data } = await http.post<ExecuteResponse>("/branch", {
+                state_id: currentId, op_id: op.op_id, params: op.params,
+              });
+              if (!data.state_id) break;
+              currentId = data.state_id;
+              if (data.count !== undefined) lastCount = data.count;
+              if (data.description) lastDesc = data.description;
+            }
+          } catch { break outer; }
+          oldToNew[cell.stateId] = currentId;
+          updatedCells.push({
+            ...cell,
+            stateId: currentId,
+            sourceStateId: parentNewStateId,
+            rowCount: lastCount,
+            description: lastDesc,
+            lineage: [...getParentLineage(parentNewStateId), lastDesc],
+          } as TableCellData);
+        } else if (cell.type === "chart" && cell.vizParams) {
+          const newSourceStateId = oldToNew[cell.sourceStateId];
+          if (!newSourceStateId) {
+            updatedCells.push(cell);
+            continue;
+          }
+          try {
+            const { data: result } = await http.post<ExecuteResponse>("/execute", {
+              op_id: cell.opId,
+              params: cell.vizParams,
+              from_state_id: newSourceStateId,
+            });
+            if (result.kind !== "viz" || !result.spec) {
+              updatedCells.push(cell);
+              continue;
+            }
+            updatedCells.push({
+              ...cell,
+              spec: result.spec,
+              sourceStateId: newSourceStateId,
+            } as ChartCellData);
+          } catch { break outer; }
+        } else {
+          updatedCells.push(cell);
+        }
+      }
+
+      // Warn the user if downstream cells were truncated due to incompatibility
+      const expectedCount = cells.length - fromIndex;
+      if (updatedCells.length < expectedCount) {
+        const n = expectedCount - updatedCells.length;
+        useUIStore.getState().setToast({
+          text: `${n} cell${n > 1 ? "e eliminate" : "a eliminata"} — incompatibili con il nuovo stato.`,
+          kind: "warn",
+        });
+      }
+
+      replaceCellsFrom(fromIndex, updatedCells);
     },
   });
 }

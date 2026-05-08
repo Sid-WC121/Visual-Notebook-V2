@@ -8,6 +8,7 @@ interface NotebookState {
   initNotebook: (root: TableCellData) => void;
   appendCellAfterIndex: (parentIndex: number, cell: CellData) => void;
   truncateFrom: (index: number) => void;
+  replaceCellsFrom: (fromIndex: number, newCells: CellData[]) => void;
 }
 
 export const useNotebookStore = create<NotebookState>()(
@@ -24,6 +25,11 @@ export const useNotebookStore = create<NotebookState>()(
 
       truncateFrom: (index) =>
         set((s) => ({ cells: s.cells.slice(0, index) })),
+
+      replaceCellsFrom: (fromIndex, newCells) =>
+        set((s) => ({
+          cells: [...s.cells.slice(0, fromIndex), ...newCells],
+        })),
     }),
     {
       name: "va-notebook",

@@ -1,8 +1,8 @@
 import ReactECharts from "echarts-for-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { useBranchFrom } from "@/api/hooks";
-import type { ChartCellData, TableCellData } from "@/api/types";
+import { useBranchFrom, useCascadeUpdate } from "@/api/hooks";
+import type { ChartCellData, FilterOp, TableCellData } from "@/api/types";
 import { useNotebookStore } from "@/store/notebook";
 
 interface ChartCellViewProps {
@@ -10,16 +10,12 @@ interface ChartCellViewProps {
   cellIndex: number;
 }
 
-interface FilterOp {
-  op_id: string;
-  params: Record<string, unknown>;
-}
-
 export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
   const echartsRef = useRef<ReactECharts>(null);
   const branchFrom = useBranchFrom();
-  const appendCell = useNotebookStore((s) => s.appendCellAfterIndex);
   const truncateFrom = useNotebookStore((s) => s.truncateFrom);
+  const cells = useNotebookStore((s) => s.cells);
+  const cascadeUpdate = useCascadeUpdate();
   const [filtering, setFiltering] = useState(false);
   const [filterHint, setFilterHint] = useState<string | null>(null);
   const [timelineRange, setTimelineRange] = useState<{ min: string; max: string; xCol: string } | null>(null);
@@ -50,13 +46,15 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
           description: desc,
           rowCount: lastCount,
           lineage: [...cell.lineage, desc],
+          sourceStateId: cell.sourceStateId,
+          filterOps: ops,
         };
-        appendCell(cellIndex, newCell);
+        await cascadeUpdate.mutateAsync({ cells, fromIndex: cellIndex + 1, newEditedCell: newCell });
       } finally {
         setFiltering(false);
       }
     },
-    [cell.sourceStateId, cell.lineage, cellIndex, branchFrom, appendCell]
+    [cell.sourceStateId, cell.lineage, cellIndex, branchFrom, cascadeUpdate, cells]
   );
 
   // Auto-apply timeline filter 700 ms after the slider stops moving
@@ -74,7 +72,7 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
   const spec = buildInteractiveSpec(cell.opId, cell.spec);
 
   // For timeline, override datazoom handler inline so we can access echartsRef as fallback
-  const baseEvents = buildEventHandlers(cell.opId, cell.spec, applyFilter, setFilterHint, setTimelineRange);
+  const baseEvents = buildEventHandlers(cell.opId, cell.spec, applyFilter, setFilterHint);
   const onEvents = cell.opId === "viz_timeline"
     ? {
         ...baseEvents,
@@ -245,7 +243,6 @@ function buildEventHandlers(
   spec: Record<string, unknown>,
   applyFilter: (ops: FilterOp[]) => void,
   setFilterHint: (hint: string | null) => void,
-  setTimelineRange?: (r: { min: string; max: string; xCol: string } | null) => void,
 ): Record<string, (params: unknown) => void> {
   if (opId === "viz_histogram") {
     return {
@@ -327,29 +324,7 @@ function buildEventHandlers(
     };
   }
 
-  if (opId === "viz_timeline") {
-    return {
-      datazoom: (params) => {
-        const p = params as {
-          startValue?: unknown; endValue?: unknown;
-          batch?: { startValue?: unknown; endValue?: unknown }[];
-        };
-        console.log("[tl:datazoom] raw params=", JSON.stringify(p));
-        const xCol = spec._x as string | undefined;
-        if (!xCol) return;
-        const raw = p.batch?.[0] ?? p;
-        console.log("[tl:datazoom] raw.startValue=", raw.startValue, "raw.endValue=", raw.endValue);
-        if (raw.startValue === undefined || raw.endValue === undefined) return;
-        const toDate = (v: unknown) =>
-          typeof v === "number" ? new Date(v).toISOString().split("T")[0] : String(v);
-        const min = toDate(raw.startValue);
-        const max = toDate(raw.endValue);
-        console.log("[tl:datazoom] setting range:", min, "→", max);
-        setFilterHint(`${xCol}: ${min} → ${max}`);
-        setTimelineRange?.({ min, max, xCol });
-      },
-    };
-  }
+  // viz_timeline: datazoom handler is defined inline in ChartCellView to access echartsRef fallback.
 
   if (opId === "viz_heatmap") {
     return {
@@ -375,7 +350,7 @@ function buildEventHandlers(
           if ((colType === "numeric" || colType === "temporal") && edges) {
             return { op_id: "filter_range", params: { column: col, min: edges[idx], max: edges[idx + 1] } };
           }
-          return { op_id: "filter_equals", params: { column: col, value: label } };
+          return { op_id: "filter_in_values", params: { column: col, values: [label] } };
         };
 
         setFilterHint(`Filtering ${xCol}="${xVal}", ${yCol}="${yVal}"`);

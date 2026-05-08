@@ -171,6 +171,7 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
               spec: data.spec,
               sourceStateId: cell.stateId,
               lineage: [...cell.lineage, vizDesc],
+              vizParams: params,
             };
             appendCell(cellIndex, newCell);
             onClose();
