@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 
-import { useBranchFrom, useColumnStats, useOperations, useSchema } from "@/api/hooks";
-import type { ChartCellData, ColumnType, OperationDef, ParamSpec, TableCellData } from "@/api/types";
+import { useColumnStats, useOperations, useSchema } from "@/api/hooks";
+import type { ColumnType, OperationDef, ParamSpec, TableCellData } from "@/api/types";
 import { useNotebookStore } from "@/store/notebook";
 
 const DATA_OP_ICONS: Record<string, string> = {
   filter_range: "⊂",
+  filter_equals: "=",
   filter_in_values: "∈",
   filter_text_contains: "∋",
   filter_not_null: "≠∅",
   filter_null: "=∅",
+  drop_rows_any_null: "✂∅",
+  keep_rows_any_null: "⊃∅",
   group_by: "⊞",
   sort_by: "↕",
   keep_top_n: "⊤",
@@ -26,7 +29,9 @@ interface ManipulationPanelProps {
 export function ManipulationPanel({ cell, cellIndex, onClose }: ManipulationPanelProps) {
   const [selectedOp, setSelectedOp] = useState<OperationDef | null>(null);
   const { data: ops } = useOperations();
-  const appendCell = useNotebookStore((s) => s.appendCellAfterIndex);
+  const applyChainAndCascade = useNotebookStore((s) => s.applyChainAndCascade);
+  const isCascading = useNotebookStore((s) => s.isCascading);
+  const cascadeError = useNotebookStore((s) => s.cascadeError);
 
   const dataOps = (ops?.operations ?? []).filter(
     (o) => o.kind === "data" && o.menu !== "View"
@@ -37,12 +42,15 @@ export function ManipulationPanel({ cell, cellIndex, onClose }: ManipulationPane
       <OpForm
         op={selectedOp}
         stateId={cell.stateId}
-        parentLineage={cell.lineage}
         onBack={() => setSelectedOp(null)}
-        onSuccess={(newCell) => {
-          appendCell(cellIndex, newCell);
-          onClose();
+        onApply={async (values) => {
+          await applyChainAndCascade(cellIndex, [
+            { op_id: selectedOp.id, params: values },
+          ]);
+          if (!useNotebookStore.getState().cascadeError) onClose();
         }}
+        isPending={isCascading}
+        error={cascadeError}
       />
     );
   }
@@ -73,28 +81,25 @@ export function ManipulationPanel({ cell, cellIndex, onClose }: ManipulationPane
 interface OpFormProps {
   op: OperationDef;
   stateId: string;
-  parentLineage: string[];
   onBack: () => void;
-  onSuccess: (cell: TableCellData | ChartCellData) => void;
-  initialValues?: Record<string, unknown>;
-  submitLabel?: string;
+  onApply: (values: Record<string, unknown>) => Promise<void>;
+  isPending: boolean;
+  error: string | null;
 }
 
-export function OpForm({ op, stateId, parentLineage, onBack, onSuccess, initialValues, submitLabel }: OpFormProps) {
-  const branchFrom = useBranchFrom();
+function OpForm({ op, stateId, onBack, onApply, isPending, error }: OpFormProps) {
   const { data: schema } = useSchema(stateId);
   const [values, setValues] = useState<Record<string, unknown>>({});
 
   useEffect(() => {
     const init: Record<string, unknown> = {};
     for (const p of op.params) {
-      if (initialValues?.[p.name] !== undefined) init[p.name] = initialValues[p.name];
-      else if (p.default !== undefined && p.default !== null) init[p.name] = p.default;
-      else if (p.kind === "multi_values_from_column") init[p.name] = [];
+      if (p.default !== undefined && p.default !== null) init[p.name] = p.default;
+      else if (p.kind === "multi_values_from_column" || p.kind === "columns_multi") init[p.name] = [];
       else init[p.name] = "";
     }
     setValues(init);
-  }, [op]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [op]);
 
   const columnParamName = op.params.find((p) => p.kind.startsWith("column"))?.name;
   const chosenColumn = (columnParamName ? values[columnParamName] : "") as string;
@@ -115,30 +120,6 @@ export function OpForm({ op, stateId, parentLineage, onBack, onSuccess, initialV
       return next;
     });
   }, [colStats.data, columnParamName, op]);
-
-  const onApply = () => {
-    branchFrom.mutate(
-      { state_id: stateId, op_id: op.id, params: values },
-      {
-        onSuccess: (data) => {
-          if (data.kind === "data" && data.state_id) {
-            const desc = data.description ?? op.label;
-            onSuccess({
-              id: crypto.randomUUID(),
-              type: "table",
-              stateId: data.state_id,
-              description: desc,
-              rowCount: data.count ?? 0,
-              lineage: [...parentLineage, desc],
-              sourceStateId: stateId,
-              opId: op.id,
-              opParams: values,
-            });
-          }
-        },
-      }
-    );
-  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -169,18 +150,18 @@ export function OpForm({ op, stateId, parentLineage, onBack, onSuccess, initialV
         </div>
       )}
 
-      {branchFrom.error && (
-        <p className="text-[11px] text-red-600">{(branchFrom.error as Error).message}</p>
+      {error && (
+        <p className="text-[11px] text-red-600">{error}</p>
       )}
 
       <button
-        onClick={onApply}
-        disabled={branchFrom.isPending}
+        onClick={() => onApply(values)}
+        disabled={isPending}
         className="self-start px-4 py-1.5 rounded-md text-[12px] font-medium
                    bg-accent border border-accent text-white
                    hover:bg-indigo-700 transition-colors disabled:opacity-50"
       >
-        {branchFrom.isPending ? "Applicando…" : (submitLabel ?? "Applica")}
+        {isPending ? "Applicando in cascata…" : "Applica"}
       </button>
     </div>
   );
@@ -232,6 +213,26 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
           )}
           {opts.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
         </select>
+      </div>
+    );
+  }
+
+  if (spec.kind === "columns_multi") {
+    // Multi-select of column names (not values). Empty = all columns.
+    return (
+      <div className="flex flex-col gap-1.5">
+        {label}
+        <select
+          multiple
+          value={(value as string[]) ?? []}
+          onChange={(e) => onChange(Array.from(e.target.selectedOptions, (o) => o.value))}
+          className={`${inputCls} min-h-[120px]`}
+        >
+          {schema.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+        </select>
+        <span className="text-[10px] text-textmute">
+          Tieni premuto ⌘ / Ctrl per selezione multipla. Vuoto = tutte le colonne.
+        </span>
       </div>
     );
   }

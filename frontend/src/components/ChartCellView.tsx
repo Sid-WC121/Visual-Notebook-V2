@@ -1,61 +1,41 @@
 import ReactECharts from "echarts-for-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { useBranchFrom, useCascadeUpdate } from "@/api/hooks";
-import type { ChartCellData, FilterOp, TableCellData } from "@/api/types";
+import type { ChartCellData, MapPayload } from "@/api/types";
 import { useNotebookStore } from "@/store/notebook";
+import { MapCanvas } from "./MapCanvas";
 
 interface ChartCellViewProps {
   cell: ChartCellData;
   cellIndex: number;
 }
 
+interface FilterOp {
+  op_id: string;
+  params: Record<string, unknown>;
+}
+
 export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
   const echartsRef = useRef<ReactECharts>(null);
-  const branchFrom = useBranchFrom();
+  const applyChainAfterChart = useNotebookStore((s) => s.applyChainAfterChart);
+  const isCascading = useNotebookStore((s) => s.isCascading);
   const truncateFrom = useNotebookStore((s) => s.truncateFrom);
-  const cells = useNotebookStore((s) => s.cells);
-  const cascadeUpdate = useCascadeUpdate();
-  const [filtering, setFiltering] = useState(false);
   const [filterHint, setFilterHint] = useState<string | null>(null);
   const [timelineRange, setTimelineRange] = useState<{ min: string; max: string; xCol: string } | null>(null);
 
+  // Chart-triggered filter. `applyChainAfterChart` replaces the previous
+  // same-chart filter (if any) before cascading — so clicking a *different*
+  // histogram bin / bar / scatter brush feels like swapping the selection,
+  // not AND-ing the two filters together.
   const applyFilter = useCallback(
     async (ops: FilterOp[]) => {
-      setFiltering(true);
       setFilterHint(null);
-      let currentStateId = cell.sourceStateId;
-      let lastCount = 0;
-      let lastDesc = "";
-      try {
-        for (const op of ops) {
-          const result = await branchFrom.mutateAsync({
-            state_id: currentStateId,
-            op_id: op.op_id,
-            params: op.params,
-          });
-          if (result.state_id) currentStateId = result.state_id;
-          if (result.count !== undefined) lastCount = result.count;
-          if (result.description) lastDesc = result.description;
-        }
-        const desc = lastDesc || ops.map((o) => o.op_id).join(" + ");
-        const newCell: TableCellData = {
-          id: crypto.randomUUID(),
-          type: "table",
-          stateId: currentStateId,
-          description: desc,
-          rowCount: lastCount,
-          lineage: [...cell.lineage, desc],
-          sourceStateId: cell.sourceStateId,
-          filterOps: ops,
-        };
-        await cascadeUpdate.mutateAsync({ cells, fromIndex: cellIndex + 1, newEditedCell: newCell });
-      } finally {
-        setFiltering(false);
-      }
+      await applyChainAfterChart(cellIndex, cell.id, ops);
     },
-    [cell.sourceStateId, cell.lineage, cellIndex, branchFrom, cascadeUpdate, cells]
+    [applyChainAfterChart, cellIndex, cell.id],
   );
+
+  const filtering = isCascading;
 
   // Auto-apply timeline filter 700 ms after the slider stops moving
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -72,7 +52,7 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
   const spec = buildInteractiveSpec(cell.opId, cell.spec);
 
   // For timeline, override datazoom handler inline so we can access echartsRef as fallback
-  const baseEvents = buildEventHandlers(cell.opId, cell.spec, applyFilter, setFilterHint);
+  const baseEvents = buildEventHandlers(cell.opId, cell.spec, applyFilter, setFilterHint, setTimelineRange);
   const onEvents = cell.opId === "viz_timeline"
     ? {
         ...baseEvents,
@@ -176,13 +156,20 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
             <span className="text-[12px] text-accent font-medium">Applicando filtro…</span>
           </div>
         )}
-        <ReactECharts
-          ref={echartsRef}
-          option={spec}
-          notMerge
-          style={{ height: 380, width: "100%" }}
-          onEvents={onEvents}
-        />
+        {cell.opId === "viz_map" ? (
+          // Maps come back from the backend as a custom `MapPayload`
+          // (`{kind, center, points, ...}`), not an ECharts option — render
+          // them with Leaflet via `MapCanvas` instead.
+          <MapCanvas payload={cell.spec as unknown as MapPayload} />
+        ) : (
+          <ReactECharts
+            ref={echartsRef}
+            option={spec}
+            notMerge
+            style={{ height: 380, width: "100%" }}
+            onEvents={onEvents}
+          />
+        )}
       </div>
 
       <div className="px-3.5 py-2 border-t border-border bg-panel2 flex items-center justify-between gap-3">
@@ -243,6 +230,7 @@ function buildEventHandlers(
   spec: Record<string, unknown>,
   applyFilter: (ops: FilterOp[]) => void,
   setFilterHint: (hint: string | null) => void,
+  setTimelineRange?: (r: { min: string; max: string; xCol: string } | null) => void,
 ): Record<string, (params: unknown) => void> {
   if (opId === "viz_histogram") {
     return {
@@ -324,7 +312,29 @@ function buildEventHandlers(
     };
   }
 
-  // viz_timeline: datazoom handler is defined inline in ChartCellView to access echartsRef fallback.
+  if (opId === "viz_timeline") {
+    return {
+      datazoom: (params) => {
+        const p = params as {
+          startValue?: unknown; endValue?: unknown;
+          batch?: { startValue?: unknown; endValue?: unknown }[];
+        };
+        console.log("[tl:datazoom] raw params=", JSON.stringify(p));
+        const xCol = spec._x as string | undefined;
+        if (!xCol) return;
+        const raw = p.batch?.[0] ?? p;
+        console.log("[tl:datazoom] raw.startValue=", raw.startValue, "raw.endValue=", raw.endValue);
+        if (raw.startValue === undefined || raw.endValue === undefined) return;
+        const toDate = (v: unknown) =>
+          typeof v === "number" ? new Date(v).toISOString().split("T")[0] : String(v);
+        const min = toDate(raw.startValue);
+        const max = toDate(raw.endValue);
+        console.log("[tl:datazoom] setting range:", min, "→", max);
+        setFilterHint(`${xCol}: ${min} → ${max}`);
+        setTimelineRange?.({ min, max, xCol });
+      },
+    };
+  }
 
   if (opId === "viz_heatmap") {
     return {
@@ -350,7 +360,7 @@ function buildEventHandlers(
           if ((colType === "numeric" || colType === "temporal") && edges) {
             return { op_id: "filter_range", params: { column: col, min: edges[idx], max: edges[idx + 1] } };
           }
-          return { op_id: "filter_in_values", params: { column: col, values: [label] } };
+          return { op_id: "filter_equals", params: { column: col, value: label } };
         };
 
         setFilterHint(`Filtering ${xCol}="${xVal}", ${yCol}="${yVal}"`);

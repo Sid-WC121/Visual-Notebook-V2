@@ -2,7 +2,7 @@ import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent, Pointe
 import { useEffect, useState } from "react";
 
 import { useHistory, useSession } from "@/api/hooks";
-import { ErrorToast, Toast } from "@/components/ErrorToast";
+import { ErrorToast } from "@/components/ErrorToast";
 import { Header } from "@/components/Header";
 import { NotebookPage } from "@/components/NotebookPage";
 import { UploadPanel } from "@/components/UploadPanel";
@@ -33,6 +33,8 @@ export default function App() {
       description: root.description,
       rowCount: root.count,
       lineage: [],
+      // Root cell represents the uploaded dataset — no op produced it.
+      opChain: [],
     });
   }, [session?.has_data, history, cells.length, initNotebook]);
 
@@ -113,7 +115,6 @@ export default function App() {
       <div className="min-h-screen flex flex-col bg-slate-50">
         <Header totalRows={totalRows} />
         <ErrorToast />
-        <Toast />
         <main className="flex-1 overflow-y-auto">
           <NotebookPage />
         </main>

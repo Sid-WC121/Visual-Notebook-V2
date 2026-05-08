@@ -2,8 +2,8 @@ import { useDroppable } from "@dnd-kit/core";
 import clsx from "clsx";
 import { useEffect } from "react";
 
-import { useExecuteFrom, useSchema } from "@/api/hooks";
-import type { ChartCellData, TableCellData } from "@/api/types";
+import { useSchema } from "@/api/hooks";
+import type { TableCellData } from "@/api/types";
 import { CHART_TYPES, type ChartSlot } from "@/lib/chartTypes";
 import { useNotebookStore } from "@/store/notebook";
 import { useUIStore } from "@/store/ui";
@@ -134,8 +134,9 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
   const setExtras = useUIStore((s) => s.setExtras);
   const vizCellId = useUIStore((s) => s.vizCellId);
 
-  const appendCell = useNotebookStore((s) => s.appendCellAfterIndex);
-  const executeFrom = useExecuteFrom();
+  const appendChartCell = useNotebookStore((s) => s.appendChartCell);
+  const isCascading = useNotebookStore((s) => s.isCascading);
+  const cascadeError = useNotebookStore((s) => s.cascadeError);
   const { data: schema } = useSchema(cell.stateId);
 
   const setSlot = useUIStore((s) => s.setSlot);
@@ -152,33 +153,14 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
   const mySlots = vizCellId === cell.id ? slots : {};
   const allFilled = active.slots.every((s) => mySlots[s.name]);
 
-  const onGenerate = () => {
+  const onGenerate = async () => {
     if (!allFilled) return;
     const params: Record<string, unknown> = {};
     for (const s of active.slots) params[s.name] = mySlots[s.name]!.column;
     for (const e of active.extras) params[e.name] = extras[e.name] ?? e.default;
 
-    executeFrom.mutate(
-      { op_id: active.id, params, from_state_id: cell.stateId },
-      {
-        onSuccess: (data) => {
-          if (data.kind === "viz" && data.spec) {
-            const vizDesc = `${active.label}: ${Object.values(params).filter(Boolean).join(", ")}`;
-            const newCell: ChartCellData = {
-              id: crypto.randomUUID(),
-              type: "chart",
-              opId: active.id,
-              spec: data.spec,
-              sourceStateId: cell.stateId,
-              lineage: [...cell.lineage, vizDesc],
-              vizParams: params,
-            };
-            appendCell(cellIndex, newCell);
-            onClose();
-          }
-        },
-      }
-    );
+    await appendChartCell(cellIndex, active.id, params);
+    if (!useNotebookStore.getState().cascadeError) onClose();
   };
 
   // Click-to-assign: fill the first empty slot that accepts this column type
@@ -205,7 +187,7 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
     <div className="flex flex-col gap-3">
       {/* Chart type pills */}
       <div className="flex flex-wrap gap-1.5">
-        {CHART_TYPES.filter(c => c.id !== "viz_map").map((c) => (
+        {CHART_TYPES.map((c) => (
           <button
             key={c.id}
             onClick={() => setChartTypeId(c.id)}
@@ -271,15 +253,13 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
             </div>
           )}
 
-          {executeFrom.error && (
-            <p className="text-[11px] text-red-600">
-              {(executeFrom.error as Error).message}
-            </p>
+          {cascadeError && (
+            <p className="text-[11px] text-red-600">{cascadeError}</p>
           )}
 
           <button
             onClick={onGenerate}
-            disabled={!allFilled || executeFrom.isPending}
+            disabled={!allFilled || isCascading}
             className={clsx(
               "self-start px-4 py-1.5 rounded-md text-[12px] font-medium transition-colors border",
               allFilled
@@ -287,7 +267,7 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
                 : "bg-panel border-border text-textmute cursor-not-allowed"
             )}
           >
-            {executeFrom.isPending ? "Generando…" : "Genera"}
+            {isCascading ? "Generando…" : "Genera"}
           </button>
         </div>
       </div>

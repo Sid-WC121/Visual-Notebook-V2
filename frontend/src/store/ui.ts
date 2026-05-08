@@ -20,10 +20,6 @@ interface UIState {
   errorMessage: string | null;
   setError: (msg: string | null) => void;
 
-  // General-purpose toast
-  toastMessage: { text: string; kind: "warn" | "info" } | null;
-  setToast: (msg: { text: string; kind: "warn" | "info" } | null) => void;
-
   // Viz panel state (shared across cells — only one viz panel open at a time)
   vizCellId: string | null;
   chartTypeId: string;
@@ -46,9 +42,6 @@ export const useUIStore = create<UIState>((set) => ({
   errorMessage: null,
   setError: (msg) => set({ errorMessage: msg }),
 
-  toastMessage: null,
-  setToast: (msg) => set({ toastMessage: msg }),
-
   vizCellId: null,
   chartTypeId: "viz_histogram",
   slots: {},
@@ -69,7 +62,3 @@ export const useUIStore = create<UIState>((set) => ({
     set((s) => ({ extras: { ...s.extras, [name]: value } })),
   setExtras: (e) => set({ extras: e }),
 }));
-
-if (import.meta.env.DEV) {
-  (window as unknown as Record<string, unknown>).__uiStore = useUIStore;
-}

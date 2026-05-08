@@ -1,10 +1,20 @@
 import { useEffect } from "react";
-import clsx from "clsx";
+
 import { useUIStore } from "@/store/ui";
 
-/** Inline red banner. Cleared by `setError(null)` on the next success. */
+/** Dismissable inline red banner. Auto-clears after 8s, or click × to close. */
 export function ErrorToast() {
   const error = useUIStore((s) => s.errorMessage);
+  const setError = useUIStore((s) => s.setError);
+
+  // Auto-dismiss so the banner doesn't sit forever after a transient
+  // type-mismatch / parse error. Cleared on every new error too.
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 8000);
+    return () => clearTimeout(t);
+  }, [error, setError]);
+
   if (!error) return null;
   return (
     <div className="mx-5 mt-3">
@@ -17,50 +27,15 @@ export function ErrorToast() {
                          font-bold flex items-center justify-center flex-shrink-0">
           !
         </span>
-        <span>
+        <span className="flex-1 min-w-0">
           <span className="font-semibold">Error:</span> {error}
         </span>
-      </div>
-    </div>
-  );
-}
-
-/** Fixed bottom-right toast. Auto-dismisses after 5 s. */
-export function Toast() {
-  const toast = useUIStore((s) => s.toastMessage);
-  const setToast = useUIStore((s) => s.setToast);
-
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 5000);
-    return () => clearTimeout(t);
-  }, [toast, setToast]);
-
-  if (!toast) return null;
-
-  return (
-    <div className="fixed bottom-5 right-5 z-50 max-w-sm">
-      <div
-        className={clsx(
-          "flex items-center gap-3 px-4 py-2.5 rounded-md shadow-lg border font-mono text-[12px]",
-          toast.kind === "warn"
-            ? "bg-amber-50 border-amber-300 text-amber-800"
-            : "bg-sky-50 border-sky-300 text-sky-800"
-        )}
-      >
-        <span
-          className={clsx(
-            "w-4 h-4 rounded-full text-white text-[11px] font-bold",
-            "flex items-center justify-center flex-shrink-0",
-            toast.kind === "warn" ? "bg-amber-500" : "bg-sky-500"
-          )}
-        >
-          !
-        </span>
-        <span className="flex-1">{toast.text}</span>
         <button
-          onClick={() => setToast(null)}
-          className="text-[16px] leading-none opacity-50 hover:opacity-100 ml-1"
+          onClick={() => setError(null)}
+          aria-label="Chiudi"
+          className="flex-shrink-0 w-5 h-5 inline-flex items-center justify-center
+                     rounded text-red-600 hover:bg-red-100 hover:text-red-800
+                     transition-colors text-[14px] leading-none"
         >
           ×
         </button>

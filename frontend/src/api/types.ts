@@ -105,10 +105,25 @@ export interface MapPayload {
 }
 
 // ── Notebook cell model ───────────────────────────────────────────────
+//
+// Each cell remembers the chain of operations that produced it from its
+// parent state. When the user inserts a new operation upstream, every
+// downstream cell is **rebased** by replaying its `opChain` on the new
+// chain. A simple op produces a 1-step chain; a compound (e.g. scatter
+// brush filter on x AND y) produces a multi-step chain that's atomic
+// from the cell's POV but replayable.
 
-export interface FilterOp {
+export interface OpStep {
   op_id: string;
   params: Record<string, unknown>;
+}
+
+export interface CellMeta {
+  /** When set, this cell was produced by an interactive click on the chart
+   *  with the given id (histogram bin, bar click, scatter brush, …).
+   *  Subsequent clicks on the same chart REPLACE this cell instead of
+   *  stacking new filters on top of it. */
+  fromChartId?: string;
 }
 
 export interface TableCellData {
@@ -118,20 +133,22 @@ export interface TableCellData {
   description: string;
   rowCount: number;
   lineage: string[];
-  sourceStateId?: string;
-  opId?: string;
-  opParams?: Record<string, unknown>;
-  filterOps?: FilterOp[];
+  /** Ops applied to the parent state to produce this cell. Empty for root. */
+  opChain: OpStep[];
+  /** Provenance / interactivity hints — used by the cascade logic. */
+  meta?: CellMeta;
 }
 
 export interface ChartCellData {
   id: string;
   type: "chart";
+  /** Viz op id (e.g. `viz_histogram`) — kept top-level for narrowing in UI. */
   opId: string;
+  /** Viz params — re-executed after a rebase to refresh the spec. */
+  opParams: Record<string, unknown>;
   spec: Record<string, unknown>;
   sourceStateId: string;
   lineage: string[];
-  vizParams?: Record<string, unknown>;
 }
 
 export type CellData = TableCellData | ChartCellData;

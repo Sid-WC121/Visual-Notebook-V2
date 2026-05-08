@@ -52,15 +52,30 @@ def _sort_by(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
 
 
 def _keep_top_n(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
-    return lf.head(int(p["n"]))
+    n = int(p["n"])
+    if n < 1:
+        raise ValueError("N must be at least 1.")
+    return lf.head(n)
 
 
 def _drop_column(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
-    return lf.drop(p["column"])
+    col = p["column"]
+    if col not in lf.collect_schema():
+        raise ValueError(f"Column not found: {col!r}")
+    return lf.drop(col)
 
 
 def _rename_column(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
-    return lf.rename({p["column"]: p["new_name"]})
+    col = p["column"]
+    new_name = (p.get("new_name") or "").strip()
+    if not new_name:
+        raise ValueError("New name cannot be empty.")
+    schema = lf.collect_schema()
+    if col not in schema:
+        raise ValueError(f"Column not found: {col!r}")
+    if new_name != col and new_name in schema:
+        raise ValueError(f"Column {new_name!r} already exists — pick another name.")
+    return lf.rename({col: new_name})
 
 
 # ── filter ──────────────────────────────────────────────────────────────
@@ -71,14 +86,30 @@ def _filter_range(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     max_val: Any = p["max"]
 
     dtype = lf.collect_schema().get(col)
+    # Temporal: accept ISO date or datetime strings (`2024-01-15` or
+    # `2024-01-15T12:00:00`) and coerce to the matching Python type.
     if dtype is not None and dtype.is_temporal() and isinstance(min_val, str):
-        try:
-            min_val = datetime.date.fromisoformat(min_val)
-            max_val = datetime.date.fromisoformat(max_val)
-        except ValueError:
-            pass
+        for parse in (datetime.date.fromisoformat, datetime.datetime.fromisoformat):
+            try:
+                min_val = parse(min_val)
+                max_val = parse(max_val)
+                break
+            except (ValueError, TypeError):
+                continue
+
+    # Be forgiving: if the user (or auto-fill) puts max < min, swap them
+    # rather than silently returning zero rows.
+    try:
+        if min_val is not None and max_val is not None and min_val > max_val:
+            min_val, max_val = max_val, min_val
+    except TypeError:
+        pass  # mismatched types — let polars raise downstream
 
     return lf.filter((pl.col(col) >= min_val) & (pl.col(col) <= max_val))
+
+
+def _filter_equals(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    return lf.filter(pl.col(p["column"]).cast(pl.Utf8) == str(p["value"]))
 
 
 def _filter_in_values(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
@@ -89,7 +120,14 @@ def _filter_in_values(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
 
 
 def _filter_text_contains(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
-    return lf.filter(pl.col(p["column"]).cast(pl.Utf8).str.contains(p["text"]))
+    text = p.get("text") or ""
+    if not text:
+        return lf  # no-op rather than match-everything
+    # `literal=True` so users can type substrings with regex metachars
+    # (`.`, `(`, `*`) without surprises.
+    return lf.filter(
+        pl.col(p["column"]).cast(pl.Utf8).str.contains(text, literal=True)
+    )
 
 
 def _filter_not_null(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
@@ -100,24 +138,75 @@ def _filter_null(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     return lf.filter(pl.col(p["column"]).is_null())
 
 
+def _drop_rows_any_null(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    """Drop rows that contain at least one null in any of `columns`
+    (or any column at all if `columns` is empty / unset)."""
+    cols = p.get("columns") or []
+    if not cols:
+        return lf.drop_nulls()
+    schema = lf.collect_schema()
+    missing = [c for c in cols if c not in schema]
+    if missing:
+        raise ValueError(f"Column(s) not found: {', '.join(missing)}")
+    return lf.drop_nulls(subset=cols)
+
+
+def _keep_rows_any_null(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    """Keep only rows that have at least one null among `columns`
+    (or any column at all if `columns` is empty / unset)."""
+    cols = p.get("columns") or []
+    schema = lf.collect_schema()
+    if not cols:
+        cols = list(schema)
+    missing = [c for c in cols if c not in schema]
+    if missing:
+        raise ValueError(f"Column(s) not found: {', '.join(missing)}")
+    if not cols:
+        return lf
+    return lf.filter(pl.any_horizontal([pl.col(c).is_null() for c in cols]))
+
+
 # ── group ──────────────────────────────────────────────────────────────
 
 def _group_by(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
-    by, target, agg = p["by"], p["target"], p["agg"]
-    expr = pl.col(target)
+    by = p["by"]
+    target = (p.get("target") or "").strip() or None
+    agg = p["agg"]
+    schema = lf.collect_schema()
+
+    if by not in schema:
+        raise ValueError(f"Group-by column not found: {by!r}")
+
+    # `count` is independent of any target — alias it cleanly.
     if agg == "count":
-        agg_expr = pl.len().alias(f"{target}_count")
-    elif agg == "sum":
-        agg_expr = expr.sum().alias(f"{target}_sum")
-    elif agg == "mean":
-        agg_expr = expr.mean().alias(f"{target}_mean")
-    elif agg == "min":
-        agg_expr = expr.min().alias(f"{target}_min")
-    elif agg == "max":
-        agg_expr = expr.max().alias(f"{target}_max")
-    else:
+        return lf.group_by(by).agg(pl.len().alias("count")).sort(by)
+
+    if not target:
+        raise ValueError(f"Aggregation '{agg}' requires a target column.")
+    if target not in schema:
+        raise ValueError(f"Target column not found: {target!r}")
+    # sum/mean/min/max only make sense on numeric (or temporal min/max).
+    target_dtype = schema[target]
+    if agg in ("sum", "mean") and not target_dtype.is_numeric():
+        raise ValueError(
+            f"Aggregation '{agg}' requires a numeric target column "
+            f"(got {target_dtype})."
+        )
+
+    expr = pl.col(target)
+    agg_map = {
+        "sum":  expr.sum(),
+        "mean": expr.mean(),
+        "min":  expr.min(),
+        "max":  expr.max(),
+    }
+    if agg not in agg_map:
         raise ValueError(f"Unknown aggregation: {agg!r}")
-    return lf.group_by(by).agg(agg_expr).sort(by)
+    return (
+        lf.group_by(by)
+          .agg(agg_map[agg].alias(f"{target}_{agg}"))
+          .sort(by)
+    )
 
 
 # ── view ────────────────────────────────────────────────────────────────
@@ -195,7 +284,11 @@ OPERATIONS: list[Operation] = [
         ParamSpec("min", "number", "Min", default=0, depends_on="column"),
         ParamSpec("max", "number", "Max", default=100, depends_on="column"),
     ], _filter_range),
-    Operation("filter_in_values", "Filtro per valori", "Filter", "data", [
+    Operation("filter_equals", "Filter by value (equals)", "Filter", "data", [
+        ParamSpec("column", "column_categorical", "Column"),
+        ParamSpec("value", "value_from_column", "Value", depends_on="column"),
+    ], _filter_equals),
+    Operation("filter_in_values", "Filter by multiple values (in)", "Filter", "data", [
         ParamSpec("column", "column_categorical", "Column"),
         ParamSpec("values", "multi_values_from_column", "Values", depends_on="column"),
     ], _filter_in_values),
@@ -209,6 +302,18 @@ OPERATIONS: list[Operation] = [
     Operation("filter_null", "Keep only nulls", "Filter", "data", [
         ParamSpec("column", "column", "Column"),
     ], _filter_null),
+    Operation("drop_rows_any_null", "Drop rows with any null", "Filter", "data", [
+        ParamSpec(
+            "columns", "columns_multi",
+            "Restrict to columns (optional — leave empty for all)",
+        ),
+    ], _drop_rows_any_null),
+    Operation("keep_rows_any_null", "Keep rows with any null", "Filter", "data", [
+        ParamSpec(
+            "columns", "columns_multi",
+            "Restrict to columns (optional — leave empty for all)",
+        ),
+    ], _keep_rows_any_null),
 
     # Group
     Operation("group_by", "Group by + aggregate", "Group", "data", [
@@ -287,6 +392,8 @@ def format_description(op: Operation, params: dict) -> str:
         return f"Rename {params['column']} → {params['new_name']}"
     if op.id == "filter_range":
         return f"{params['column']} ∈ [{params['min']}, {params['max']}]"
+    if op.id == "filter_equals":
+        return f"{params['column']} = {params['value']!r}"
     if op.id == "filter_in_values":
         vals = params.get("values") or []
         sample = ", ".join(str(v) for v in vals[:3])
@@ -298,6 +405,18 @@ def format_description(op: Operation, params: dict) -> str:
         return f"{params['column']} not null"
     if op.id == "filter_null":
         return f"{params['column']} is null"
+    if op.id == "drop_rows_any_null":
+        cols = params.get("columns") or []
+        return (
+            f"Drop incomplete rows in {{{', '.join(cols[:3])}{', …' if len(cols) > 3 else ''}}}"
+            if cols else "Drop rows with any null"
+        )
+    if op.id == "keep_rows_any_null":
+        cols = params.get("columns") or []
+        return (
+            f"Keep rows with any null in {{{', '.join(cols[:3])}{', …' if len(cols) > 3 else ''}}}"
+            if cols else "Keep rows with any null"
+        )
     if op.id == "group_by":
         return f"Group by {params['by']} → {params['agg']}({params['target']})"
     return op.label
