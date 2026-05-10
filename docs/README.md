@@ -1,5 +1,7 @@
 # Documentazione — Visual Notebook (`va_project`)
 
+> 🇮🇹 Italiano · [🇬🇧 English](./en/README.md)
+
 Strumento no-code di esplorazione interattiva di CSV/TSV/Parquet, ispirato a
 Jupyter ma orientato all'**analisi visiva** invece che al codice. L'utente
 costruisce un *notebook* di celle (tabelle e grafici) che si **rebasano in

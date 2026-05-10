@@ -1,5 +1,7 @@
 # 05 — Catalogo Operazioni
 
+> 🇮🇹 Italiano · [🇬🇧 English](./en/05-operations.md)
+
 > Le 21 operazioni esposte dal backend, raggruppate per menu, ognuna con:
 > parametri, semantica esatta, esempio di chiamata API, file dove si
 > trova l'implementazione.

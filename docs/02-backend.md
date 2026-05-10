@@ -1,5 +1,7 @@
 # 02 — Backend
 
+> 🇮🇹 Italiano · [🇬🇧 English](./en/02-backend.md)
+
 > Walkthrough modulo per modulo della parte Python.
 > Ordine di lettura consigliato: data → domain → viz → controller → api → main.
 

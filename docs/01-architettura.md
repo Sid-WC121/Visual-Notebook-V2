@@ -1,5 +1,7 @@
 # 01 — Architettura
 
+> 🇮🇹 Italiano · [🇬🇧 English](./en/01-architecture.md)
+
 > Vista d'insieme del progetto: come sono organizzati gli strati,
 > da dove viaggiano i dati, perché abbiamo fatto certe scelte.
 

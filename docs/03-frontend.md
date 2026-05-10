@@ -1,5 +1,7 @@
 # 03 — Frontend
 
+> 🇮🇹 Italiano · [🇬🇧 English](./en/03-frontend.md)
+
 > Walkthrough modulo per modulo della parte React/TypeScript.
 > Ordine di lettura consigliato: api → store → lib → components → App.
 

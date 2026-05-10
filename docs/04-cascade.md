@@ -1,5 +1,7 @@
 # 04 — Cascade Rebase
 
+> 🇮🇹 Italiano · [🇬🇧 English](./en/04-cascade.md)
+
 > Il **meccanismo distintivo** del progetto. Quando applichi un'op a
 > monte di celle esistenti, tutte le celle a valle vengono ri-applicate
 > sul nuovo stato — non troncate. Charts incluso.
