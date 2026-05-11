@@ -63,7 +63,7 @@ export function ManipulationPanel({ cell, cellIndex, onClose }: ManipulationPane
                        bg-panel text-left text-[12px] text-text font-medium
                        hover:bg-panel2 hover:border-border2 transition-colors"
           >
-            <span className="text-[14px] text-accent font-mono w-5 flex-shrink-0">
+            <span className="text-[14px] text-accent font-mono w-6 flex-shrink-0 whitespace-nowrap">
               {DATA_OP_ICONS[op.id] ?? "◈"}
             </span>
             {op.label}
