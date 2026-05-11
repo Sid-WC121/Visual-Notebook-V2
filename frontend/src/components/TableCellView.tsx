@@ -102,7 +102,7 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
       </div>
 
       {/* Toolbar below */}
-      <div className="ml-6 mt-2 flex flex-col gap-2">
+      <div className="mt-3 flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <button
             onClick={() => handleOpenPanel("manipulation")}
