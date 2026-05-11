@@ -23,8 +23,10 @@ export function ErrorToast() {
                    bg-red-50 border border-red-200 border-l-[3px] border-l-danger
                    text-red-700 font-mono text-[12px]"
       >
-        <span className="w-4 h-4 rounded-full bg-danger text-white text-[11px]
-                         font-bold flex items-center justify-center flex-shrink-0">
+        <span
+          className="w-4 h-4 rounded-full bg-danger text-white text-[11px]
+                         font-bold flex items-center justify-center flex-shrink-0"
+        >
           !
         </span>
         <span className="flex-1 min-w-0">

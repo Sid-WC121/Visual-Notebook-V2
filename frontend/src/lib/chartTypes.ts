@@ -72,9 +72,7 @@ export const CHART_TYPES: ChartType[] = [
       { name: "x", label: "X", accepts: "any" },
       { name: "y", label: "Y", accepts: "any" },
     ],
-    extras: [
-      { name: "bins", label: "Bins (numeric)", default: 10, min: 2, max: 50 },
-    ],
+    extras: [{ name: "bins", label: "Bins (numeric)", default: 10, min: 2, max: 50 }],
   },
   {
     id: "viz_map",
@@ -87,4 +85,3 @@ export const CHART_TYPES: ChartType[] = [
     extras: [],
   },
 ];
-

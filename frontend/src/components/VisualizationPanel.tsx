@@ -46,14 +46,14 @@ function InlineChip({
         "bg-panel border border-border rounded text-[11px] text-text font-mono",
         "cursor-grab active:cursor-grabbing select-none",
         "hover:bg-panel2 hover:border-border2 transition-colors",
-        isDragging && "opacity-40"
+        isDragging && "opacity-40",
       )}
     >
       <span
         className={clsx(
           "inline-flex items-center justify-center w-[16px] h-[16px]",
           "rounded text-[9px] font-bold flex-shrink-0",
-          ICON_BG[column.type]
+          ICON_BG[column.type],
         )}
       >
         {typeBadge(column.type)}
@@ -86,18 +86,19 @@ function Slot({ cellId, slot }: { cellId: string; slot: ChartSlot }) {
       ref={setNodeRef}
       className={clsx(
         "flex-1 min-w-[140px] rounded-lg border-[1.5px] p-2.5 transition-colors",
-        filled ? "bg-panel2 border-solid border-border2"
-               : "bg-panel border-dashed border-border",
+        filled ? "bg-panel2 border-solid border-border2" : "bg-panel border-dashed border-border",
         isOver && !incompatible && "border-accent bg-accent50",
-        incompatible && "border-danger bg-red-50"
+        incompatible && "border-danger bg-red-50",
       )}
     >
       <div className="text-[9px] uppercase tracking-[0.9px] text-textmute font-semibold mb-1">
         {slot.label}
       </div>
       {filled ? (
-        <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded
-                        text-[11px] text-text font-mono bg-panel border border-border">
+        <div
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded
+                        text-[11px] text-text font-mono bg-panel border border-border"
+        >
           {filled.column}
           <button
             onClick={() => clearSlot(slot.name)}
@@ -196,7 +197,7 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
               "text-[11px] font-medium transition-colors border",
               chartTypeId === c.id
                 ? "bg-accent border-accent text-white"
-                : "bg-panel border-border text-text hover:bg-panel2 hover:border-border2"
+                : "bg-panel border-border text-text hover:bg-panel2 hover:border-border2",
             )}
           >
             <span>{c.icon}</span>
@@ -216,7 +217,12 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
               const cols = grouped.get(type) ?? [];
               if (cols.length === 0) return null;
               return cols.map((col) => (
-                <InlineChip key={col.name} column={col} cellId={cell.id} onAssign={makeAssignHandler(col)} />
+                <InlineChip
+                  key={col.name}
+                  column={col}
+                  cellId={cell.id}
+                  onAssign={makeAssignHandler(col)}
+                />
               ));
             })}
           </div>
@@ -253,9 +259,7 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
             </div>
           )}
 
-          {cascadeError && (
-            <p className="text-[11px] text-red-600">{cascadeError}</p>
-          )}
+          {cascadeError && <p className="text-[11px] text-red-600">{cascadeError}</p>}
 
           <button
             onClick={onGenerate}
@@ -264,10 +268,10 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
               "self-start px-4 py-1.5 rounded-md text-[12px] font-medium transition-colors border",
               allFilled
                 ? "bg-accent border-accent text-white hover:bg-indigo-700 hover:border-indigo-700"
-                : "bg-panel border-border text-textmute cursor-not-allowed"
+                : "bg-panel border-border text-textmute cursor-not-allowed",
             )}
           >
-            {isCascading ? "Generando…" : "Genera"}
+            {isCascading ? "Generating…" : "Generate"}
           </button>
         </div>
       </div>

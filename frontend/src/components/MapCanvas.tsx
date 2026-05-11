@@ -2,7 +2,9 @@ import { CircleMarker, MapContainer, TileLayer, useMap } from "react-leaflet";
 
 import type { MapPayload } from "@/api/types";
 
-interface Props { payload: MapPayload; }
+interface Props {
+  payload: MapPayload;
+}
 
 /** Recenter when payload.center changes. */
 function Recenter({ center }: { center: [number, number] }) {
@@ -14,24 +16,31 @@ function Recenter({ center }: { center: [number, number] }) {
 export function MapCanvas({ payload }: Props) {
   if (payload.error) {
     return (
-      <section className="bg-panel border border-border rounded-lg m-2 p-12 text-center
-                          shadow-card text-textdim">
+      <section
+        className="bg-panel border border-border rounded-lg m-2 p-12 text-center
+                          shadow-card text-textdim"
+      >
         {payload.error}
       </section>
     );
   }
   if (!payload.center || payload.points.length === 0) {
     return (
-      <section className="bg-panel border border-border rounded-lg m-2 p-12 text-center
-                          shadow-card text-textmute">
+      <section
+        className="bg-panel border border-border rounded-lg m-2 p-12 text-center
+                          shadow-card text-textmute"
+      >
         No coordinates to plot.
       </section>
     );
   }
 
   return (
-    <section className="bg-panel border border-border rounded-lg m-2
-                        shadow-card overflow-hidden" style={{ height: 520 }}>
+    <section
+      className="bg-panel border border-border rounded-lg m-2
+                        shadow-card overflow-hidden"
+      style={{ height: 520 }}
+    >
       <MapContainer
         center={payload.center}
         zoom={3}

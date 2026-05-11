@@ -18,8 +18,10 @@ export function Header({ totalRows }: Props) {
   };
 
   return (
-    <header className="flex items-center justify-between gap-4 px-6 py-3.5
-                       bg-panel border-b border-border">
+    <header
+      className="flex items-center justify-between gap-4 px-6 py-3.5
+                       bg-panel border-b border-border"
+    >
       <div className="flex items-center gap-2.5">
         <div className="w-2.5 h-2.5 rounded-sm bg-accent" />
         <h1 className="text-[15px] font-semibold tracking-tight">Visual Notebook</h1>
@@ -29,9 +31,7 @@ export function Header({ totalRows }: Props) {
         {hasData ? (
           <>
             <span className="text-text font-semibold">{session?.dataset_name}</span>
-            {totalRows !== undefined && (
-              <span>· {formatNumber(totalRows)} rows</span>
-            )}
+            {totalRows !== undefined && <span>· {formatNumber(totalRows)} rows</span>}
             <button
               onClick={onExport}
               className="ml-3 px-3 py-1.5 rounded-md text-[12px] font-sans

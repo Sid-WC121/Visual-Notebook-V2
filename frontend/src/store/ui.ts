@@ -58,7 +58,6 @@ export const useUIStore = create<UIState>((set) => ({
       delete next[name];
       return { slots: next };
     }),
-  setExtra: (name, value) =>
-    set((s) => ({ extras: { ...s.extras, [name]: value } })),
+  setExtra: (name, value) => set((s) => ({ extras: { ...s.extras, [name]: value } })),
   setExtras: (e) => set({ extras: e }),
 }));

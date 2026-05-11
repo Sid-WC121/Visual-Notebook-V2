@@ -20,7 +20,7 @@ http.interceptors.response.use(
       err.message = detail;
     }
     return Promise.reject(err);
-  }
+  },
 );
 
 // ── Imperative helpers ────────────────────────────────────────────────

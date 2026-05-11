@@ -79,13 +79,15 @@ export interface HistoryResponse {
   states: StateNode[];
 }
 
+export type ExecuteKind = "data" | "viz" | "view";
+
 export interface ExecuteResponse {
-  kind: "data" | "viz" | "view";
+  kind: ExecuteKind;
   state_id?: string;
   description?: string;
   count?: number;
-  spec?: Record<string, unknown>;       // ECharts option for `viz`
-  payload?: Record<string, unknown>;    // structured payload for `view`
+  spec?: Record<string, unknown>; // ECharts option for `viz`
+  payload?: ViewPayload; // structured payload for `view`
 }
 
 // View payloads — discriminated union by `kind`.

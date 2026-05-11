@@ -2,13 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 import { branchOp, executeFromState } from "@/api/client";
-import type {
-  CellData,
-  CellMeta,
-  ChartCellData,
-  OpStep,
-  TableCellData,
-} from "@/api/types";
+import type { CellData, CellMeta, ChartCellData, OpStep, TableCellData } from "@/api/types";
 
 interface CascadeOptions {
   /** Optional metadata to stamp on the inserted cell. */
@@ -51,11 +45,7 @@ interface NotebookState {
    * instead of accumulating contradictory filters.
    * Subsequent downstream cells still cascade-rebase as usual.
    */
-  applyChainAfterChart: (
-    chartIndex: number,
-    chartId: string,
-    ops: OpStep[],
-  ) => Promise<void>;
+  applyChainAfterChart: (chartIndex: number, chartId: string, ops: OpStep[]) => Promise<void>;
 
   /**
    * Append a chart cell after `parentIndex`. Charts are leaves, so no
@@ -75,11 +65,9 @@ export const useNotebookStore = create<NotebookState>()(
       isCascading: false,
       cascadeError: null,
 
-      initNotebook: (root) =>
-        set({ cells: [root], isCascading: false, cascadeError: null }),
+      initNotebook: (root) => set({ cells: [root], isCascading: false, cascadeError: null }),
 
-      truncateFrom: (index) =>
-        set((s) => ({ cells: s.cells.slice(0, index) })),
+      truncateFrom: (index) => set((s) => ({ cells: s.cells.slice(0, index) })),
 
       applyChainAndCascade: async (parentIndex, ops, options) => {
         if (ops.length === 0) return;
@@ -91,8 +79,7 @@ export const useNotebookStore = create<NotebookState>()(
         // can be applied on top of. For tables it's `stateId` (the cell's
         // own state); for charts it's `sourceStateId` (the table the chart
         // was rendered from, since charts don't advance state).
-        const parentStateId =
-          parent.type === "table" ? parent.stateId : parent.sourceStateId;
+        const parentStateId = parent.type === "table" ? parent.stateId : parent.sourceStateId;
         const parentLineage = parent.lineage;
 
         set({ isCascading: true, cascadeError: null });
@@ -124,10 +111,7 @@ export const useNotebookStore = create<NotebookState>()(
           };
 
           // 2. Rebase every downstream cell.
-          const newCells: CellData[] = [
-            ...cells.slice(0, parentIndex + 1),
-            inserted,
-          ];
+          const newCells: CellData[] = [...cells.slice(0, parentIndex + 1), inserted];
 
           let prevTableStateId = inserted.stateId;
           let prevTableLineage = inserted.lineage;
@@ -165,11 +149,7 @@ export const useNotebookStore = create<NotebookState>()(
             } else {
               // chart — re-execute against the new previous-table state
               if (!old.opId || !old.opParams) break;
-              const r = await executeFromState(
-                old.opId,
-                old.opParams,
-                prevTableStateId,
-              );
+              const r = await executeFromState(old.opId, old.opParams, prevTableStateId);
               if (r.kind !== "viz" || !r.spec) {
                 throw new Error(`Could not re-render chart '${old.opId}'.`);
               }
@@ -202,16 +182,9 @@ export const useNotebookStore = create<NotebookState>()(
         // selection, not stack a contradictory filter on top of it.
         const cells = get().cells;
         const next = cells[chartIndex + 1];
-        if (
-          next &&
-          next.type === "table" &&
-          next.meta?.fromChartId === chartId
-        ) {
+        if (next && next.type === "table" && next.meta?.fromChartId === chartId) {
           set({
-            cells: [
-              ...cells.slice(0, chartIndex + 1),
-              ...cells.slice(chartIndex + 2),
-            ],
+            cells: [...cells.slice(0, chartIndex + 1), ...cells.slice(chartIndex + 2)],
           });
         }
         await get().applyChainAndCascade(chartIndex, ops, {
@@ -246,11 +219,7 @@ export const useNotebookStore = create<NotebookState>()(
           // existing tail of the notebook, since charts are leaves and don't
           // change anyone else's state.
           set((s) => ({
-            cells: [
-              ...s.cells.slice(0, parentIndex + 1),
-              cell,
-              ...s.cells.slice(parentIndex + 1),
-            ],
+            cells: [...s.cells.slice(0, parentIndex + 1), cell, ...s.cells.slice(parentIndex + 1)],
             isCascading: false,
           }));
         } catch (e) {

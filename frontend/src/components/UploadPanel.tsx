@@ -17,7 +17,7 @@ export function UploadPanel() {
       if (!file) return;
       upload.mutate(file);
     },
-    [upload]
+    [upload],
   );
 
   const onDrop = useCallback(
@@ -28,7 +28,7 @@ export function UploadPanel() {
       const f = e.dataTransfer.files?.[0];
       if (f) onSelect(f);
     },
-    [onSelect]
+    [onSelect],
   );
 
   return (
@@ -38,9 +38,7 @@ export function UploadPanel() {
           "relative flex flex-col items-center justify-center text-center",
           "rounded-2xl px-10 py-16 bg-panel",
           "border-2 border-dashed transition-colors duration-150 cursor-pointer select-none",
-          isDragging
-            ? "border-accent bg-accent50"
-            : "border-border2 hover:border-accent"
+          isDragging ? "border-accent bg-accent50" : "border-border2 hover:border-accent",
         )}
         onClick={() => inputRef.current?.click()}
         onDragEnter={(e) => {
@@ -54,16 +52,16 @@ export function UploadPanel() {
         onDragLeave={() => setIsDragging(false)}
         onDrop={onDrop}
       >
-        <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5
-                        bg-accent50 text-accent text-3xl border border-indigo-100">
+        <div
+          className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5
+                        bg-accent50 text-accent text-3xl border border-indigo-100"
+        >
           ⬆
         </div>
         <h2 className="text-xl font-semibold mb-2 text-text">
           {upload.isPending ? "Uploading…" : "Drop a file here"}
         </h2>
-        <p className="text-sm text-textdim mb-5">
-          or click anywhere in this area to browse
-        </p>
+        <p className="text-sm text-textdim mb-5">or click anywhere in this area to browse</p>
         <div className="inline-flex gap-2 flex-wrap justify-center">
           {[".csv", ".tsv", ".parquet"].map((ext) => (
             <span

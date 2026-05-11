@@ -1,8 +1,4 @@
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { http } from "./client";
 import type {
@@ -20,12 +16,10 @@ import type {
 const K = {
   session: ["session"] as const,
   schema: (stateId?: string) => ["schema", stateId ?? "current"] as const,
-  preview: (stateId: string, n: number, offset: number) =>
-    ["preview", stateId, n, offset] as const,
+  preview: (stateId: string, n: number, offset: number) => ["preview", stateId, n, offset] as const,
   ops: ["operations"] as const,
   history: ["history"] as const,
-  colStats: (col: string, stateId?: string) =>
-    ["column-stats", col, stateId ?? "current"] as const,
+  colStats: (col: string, stateId?: string) => ["column-stats", col, stateId ?? "current"] as const,
 };
 
 // ── queries ───────────────────────────────────────────────────────────
@@ -89,11 +83,7 @@ export function useHistory(enabled: boolean) {
   });
 }
 
-export function useColumnStats(
-  column: string | null,
-  stateId?: string,
-  enabled = true,
-) {
+export function useColumnStats(column: string | null, stateId?: string, enabled = true) {
   return useQuery({
     queryKey: K.colStats(column ?? "", stateId),
     enabled: !!column && enabled,

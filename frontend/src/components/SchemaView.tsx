@@ -71,24 +71,26 @@ export function SchemaView({ payload }: { payload: Payload }) {
         </div>
       </header>
 
-      <div className="grid gap-2"
-           style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+      <div
+        className="grid gap-2"
+        style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}
+      >
         {payload.columns.map((c) => (
           <div
             key={c.name}
             className={clsx(
               "bg-panel border border-border border-l-[3px] rounded-md px-3 py-2.5",
               "transition-colors hover:bg-panel2 hover:border-border2",
-              TYPE_BORDER[c.type] ?? "border-l-slate-300"
+              TYPE_BORDER[c.type] ?? "border-l-slate-300",
             )}
           >
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="font-mono text-[13px] text-text font-medium truncate">
-                {c.name}
-              </span>
-              <span className="font-mono text-[10px] px-2 py-0.5 rounded
+              <span className="font-mono text-[13px] text-text font-medium truncate">{c.name}</span>
+              <span
+                className="font-mono text-[10px] px-2 py-0.5 rounded
                                bg-indigo-50 border border-indigo-100 text-indigo-700
-                               whitespace-nowrap flex-shrink-0">
+                               whitespace-nowrap flex-shrink-0"
+              >
                 {c.dtype}
               </span>
             </div>

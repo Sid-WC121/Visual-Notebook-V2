@@ -6,13 +6,32 @@
  * file only owns: page bg, scrollbars, and Leaflet/Map overrides that
  * are awkward to express via classes alone. */
 @layer base {
-  html, body, #root { height: 100%; margin: 0; padding: 0; }
-  body { background: #fafafa; color: #0f172a; }
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    background: #fafafa;
+    color: #0f172a;
+  }
 
-  ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-track { background: #fafafa; }
-  ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
-  ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #fafafa;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #d1d5db;
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #9ca3af;
+  }
 
   .leaflet-container {
     background: #f3f4f6;
@@ -22,11 +41,15 @@
     background: rgba(255, 255, 255, 0.85) !important;
     color: #64748b !important;
   }
-  .leaflet-control-attribution a { color: #4f46e5 !important; }
+  .leaflet-control-attribution a {
+    color: #4f46e5 !important;
+  }
   .leaflet-bar a {
     background: #ffffff !important;
     color: #0f172a !important;
     border-color: #e5e7eb !important;
   }
-  .leaflet-bar a:hover { background: #f3f4f6 !important; }
+  .leaflet-bar a:hover {
+    background: #f3f4f6 !important;
+  }
 }

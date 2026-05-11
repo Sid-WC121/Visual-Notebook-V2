@@ -33,9 +33,7 @@ export function ManipulationPanel({ cell, cellIndex, onClose }: ManipulationPane
   const isCascading = useNotebookStore((s) => s.isCascading);
   const cascadeError = useNotebookStore((s) => s.cascadeError);
 
-  const dataOps = (ops?.operations ?? []).filter(
-    (o) => o.kind === "data" && o.menu !== "View"
-  );
+  const dataOps = (ops?.operations ?? []).filter((o) => o.kind === "data" && o.menu !== "View");
 
   if (selectedOp) {
     return (
@@ -44,9 +42,7 @@ export function ManipulationPanel({ cell, cellIndex, onClose }: ManipulationPane
         stateId={cell.stateId}
         onBack={() => setSelectedOp(null)}
         onApply={async (values) => {
-          await applyChainAndCascade(cellIndex, [
-            { op_id: selectedOp.id, params: values },
-          ]);
+          await applyChainAndCascade(cellIndex, [{ op_id: selectedOp.id, params: values }]);
           if (!useNotebookStore.getState().cascadeError) onClose();
         }}
         isPending={isCascading}
@@ -57,7 +53,7 @@ export function ManipulationPanel({ cell, cellIndex, onClose }: ManipulationPane
 
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="text-[11px] text-textmute mb-1">Scegli un'operazione da applicare:</p>
+      <p className="text-[11px] text-textmute mb-1">Choose an operation to apply:</p>
       <div className="grid grid-cols-2 gap-1.5">
         {dataOps.map((op) => (
           <button
@@ -95,7 +91,8 @@ function OpForm({ op, stateId, onBack, onApply, isPending, error }: OpFormProps)
     const init: Record<string, unknown> = {};
     for (const p of op.params) {
       if (p.default !== undefined && p.default !== null) init[p.name] = p.default;
-      else if (p.kind === "multi_values_from_column" || p.kind === "columns_multi") init[p.name] = [];
+      else if (p.kind === "multi_values_from_column" || p.kind === "columns_multi")
+        init[p.name] = [];
       else init[p.name] = "";
     }
     setValues(init);
@@ -149,24 +146,20 @@ function OpForm({ op, stateId, onBack, onApply, isPending, error }: OpFormProps)
           ))}
         </div>
       )}
-
-      {error && (
-        <p className="text-[11px] text-red-600">{error}</p>
-      )}
+      {error && <p className="text-[11px] text-red-600">{error}</p>}
 
       <button
         onClick={() => onApply(values)}
         disabled={isPending}
         className="self-start px-4 py-1.5 rounded-md text-[12px] font-medium
-                   bg-accent border border-accent text-white
-                   hover:bg-indigo-700 transition-colors disabled:opacity-50"
+             bg-accent border border-accent text-white
+             hover:bg-indigo-700 transition-colors disabled:opacity-50"
       >
-        {isPending ? "Applicando in cascata…" : "Applica"}
+        {isPending ? "Applying cascade…" : "Apply"}
       </button>
     </div>
   );
 }
-
 const inputCls =
   "bg-panel text-text border border-border rounded-md text-[13px] px-2.5 py-2 w-full " +
   "focus:outline-none focus:border-accent focus:shadow-glow";
@@ -196,7 +189,8 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
     const optional = spec.kind === "column_numeric_optional";
     const filter = (t: ColumnType) => {
       if (spec.kind === "column") return true;
-      if (spec.kind === "column_numeric" || spec.kind === "column_numeric_optional") return t === "numeric";
+      if (spec.kind === "column_numeric" || spec.kind === "column_numeric_optional")
+        return t === "numeric";
       if (spec.kind === "column_categorical") return t === "categorical" || t === "boolean";
       if (spec.kind === "column_temporal") return t === "temporal";
       return true;
@@ -205,13 +199,23 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
     return (
       <div className="flex flex-col gap-1.5">
         {label}
-        <select value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} className={inputCls}>
+        <select
+          value={(value as string) ?? ""}
+          onChange={(e) => onChange(e.target.value)}
+          className={inputCls}
+        >
           {optional ? (
             <option value="">— none (count rows) —</option>
           ) : (
-            <option value="" disabled>—</option>
+            <option value="" disabled>
+              —
+            </option>
           )}
-          {opts.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+          {opts.map((c) => (
+            <option key={c.name} value={c.name}>
+              {c.name}
+            </option>
+          ))}
         </select>
       </div>
     );
@@ -228,10 +232,14 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
           onChange={(e) => onChange(Array.from(e.target.selectedOptions, (o) => o.value))}
           className={`${inputCls} min-h-[120px]`}
         >
-          {schema.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+          {schema.map((c) => (
+            <option key={c.name} value={c.name}>
+              {c.name}
+            </option>
+          ))}
         </select>
         <span className="text-[10px] text-textmute">
-          Tieni premuto ⌘ / Ctrl per selezione multipla. Vuoto = tutte le colonne.
+          Hold ⌘ / Ctrl for multiple selection. Empty = all columns.
         </span>
       </div>
     );
@@ -242,8 +250,16 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
     return (
       <div className="flex flex-col gap-1.5">
         {label}
-        <select value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} className={inputCls}>
-          {distincts.map((v) => <option key={String(v)} value={String(v)}>{String(v)}</option>)}
+        <select
+          value={(value as string) ?? ""}
+          onChange={(e) => onChange(e.target.value)}
+          className={inputCls}
+        >
+          {distincts.map((v) => (
+            <option key={String(v)} value={String(v)}>
+              {String(v)}
+            </option>
+          ))}
         </select>
       </div>
     );
@@ -260,7 +276,11 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
           onChange={(e) => onChange(Array.from(e.target.selectedOptions, (o) => o.value))}
           className={`${inputCls} min-h-[120px]`}
         >
-          {distincts.map((v) => <option key={String(v)} value={String(v)}>{String(v)}</option>)}
+          {distincts.map((v) => (
+            <option key={String(v)} value={String(v)}>
+              {String(v)}
+            </option>
+          ))}
         </select>
       </div>
     );
@@ -270,8 +290,16 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
     return (
       <div className="flex flex-col gap-1.5">
         {label}
-        <select value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} className={inputCls}>
-          {(spec.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
+        <select
+          value={(value as string) ?? ""}
+          onChange={(e) => onChange(e.target.value)}
+          className={inputCls}
+        >
+          {(spec.options ?? []).map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
         </select>
       </div>
     );

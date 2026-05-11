@@ -36,21 +36,10 @@ interface CellWrapperProps {
 
 function CellWrapper({ cell, index }: CellWrapperProps) {
   if (cell.type === "table") {
-    return (
-      <TableCellView
-        cell={cell}
-        cellIndex={index}
-        isRoot={index === 0}
-      />
-    );
+    return <TableCellView cell={cell} cellIndex={index} isRoot={index === 0} />;
   }
   if (cell.type === "chart") {
-    return (
-      <ChartCellView
-        cell={cell}
-        cellIndex={index}
-      />
-    );
+    return <ChartCellView cell={cell} cellIndex={index} />;
   }
   return null;
 }

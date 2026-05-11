@@ -46,12 +46,14 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
       {/* Cell card */}
       <div className="bg-panel border border-border rounded-lg shadow-card overflow-hidden">
         {/* Header */}
-        <header className="flex items-start justify-between gap-3 px-3.5 py-2.5
-                           bg-panel2 border-b border-border">
+        <header
+          className="flex items-start justify-between gap-3 px-3.5 py-2.5
+                           bg-panel2 border-b border-border"
+        >
           <div className="flex flex-col gap-1 min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-[10px] uppercase tracking-[1.4px] text-textmute font-semibold flex-shrink-0">
-                {isRoot ? "Dataset" : "Tabella"}
+                {isRoot ? "Dataset" : "Table"}
               </span>
               <span className="text-[12px] text-textdim truncate max-w-[400px]">
                 {cell.description}
@@ -73,12 +75,12 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
           </div>
           <div className="flex items-center gap-2 ml-auto">
             <span className="font-mono text-[11px] text-textdim">
-              {cell.rowCount.toLocaleString()} righe
+              {cell.rowCount.toLocaleString()} rows
             </span>
             <a
               href={`/api/export?state_id=${cell.stateId}`}
               download
-              title="Esporta come CSV"
+              title="Export as CSV"
               className="text-[11px] text-textmute hover:text-text transition-colors px-1"
             >
               ↓ CSV
@@ -86,7 +88,7 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
             {!isRoot && (
               <button
                 onClick={() => truncateFrom(cellIndex)}
-                title="Elimina questa cella e quelle sotto"
+                title="Delete this cell and all cells below"
                 className="text-[11px] text-textmute hover:text-red-600 transition-colors px-1"
               >
                 ✕
@@ -109,11 +111,10 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
               "text-[12px] font-medium transition-colors",
               panel === "manipulation"
                 ? "bg-accent border-accent text-white"
-                : "bg-panel border-border text-text hover:bg-panel2 hover:border-border2"
+                : "bg-panel border-border text-text hover:bg-panel2 hover:border-border2",
             )}
           >
-            <span className="text-[14px]">⊞</span>
-            + Manipolazione
+            <span className="text-[14px]">⊞</span>+ Manipulation
           </button>
           <button
             onClick={() => handleOpenPanel("visualization")}
@@ -122,21 +123,22 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
               "text-[12px] font-medium transition-colors",
               panel === "visualization"
                 ? "bg-accent border-accent text-white"
-                : "bg-panel border-border text-text hover:bg-panel2 hover:border-border2"
+                : "bg-panel border-border text-text hover:bg-panel2 hover:border-border2",
             )}
           >
-            <span className="text-[14px]">▦</span>
-            + Visualizzazione
+            <span className="text-[14px]">▦</span>+ Visualization
           </button>
         </div>
 
         {/* Inline panel */}
         {panel !== "none" && (
-          <div className="bg-panel border border-border rounded-lg p-4 shadow-card
-                          border-l-4 border-l-accent">
+          <div
+            className="bg-panel border border-border rounded-lg p-4 shadow-card
+                          border-l-4 border-l-accent"
+          >
             <div className="flex items-center justify-between mb-3">
               <span className="text-[11px] uppercase tracking-[1px] font-semibold text-accent">
-                {panel === "manipulation" ? "Manipolazione dati" : "Visualizzazione"}
+                {panel === "manipulation" ? "Data Manipulation" : "Visualization"}
               </span>
               <button
                 onClick={handleClose}
@@ -147,18 +149,10 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
             </div>
 
             {panel === "manipulation" && (
-              <ManipulationPanel
-                cell={cell}
-                cellIndex={cellIndex}
-                onClose={handleClose}
-              />
+              <ManipulationPanel cell={cell} cellIndex={cellIndex} onClose={handleClose} />
             )}
             {panel === "visualization" && (
-              <VisualizationPanel
-                cell={cell}
-                cellIndex={cellIndex}
-                onClose={handleClose}
-              />
+              <VisualizationPanel cell={cell} cellIndex={cellIndex} onClose={handleClose} />
             )}
           </div>
         )}

@@ -1,4 +1,12 @@
-import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import {
+  DndContext,
+  DragOverlay,
+  type DragEndEvent,
+  type DragStartEvent,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
 import { useEffect, useState } from "react";
 
 import { useHistory, useSession } from "@/api/hooks";
@@ -58,9 +66,7 @@ export default function App() {
     }
   }, [session?.has_data, history]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } })
-  );
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
   const onDragStart = (e: DragStartEvent) => {
     const d = e.active.data.current as { kind: string; column: string; type: string } | undefined;
@@ -83,7 +89,7 @@ export default function App() {
 
     if (target.accepts !== "any" && dragged.type !== target.accepts) {
       setError(
-        `Tipo incompatibile: ${dragged.column} è ${dragged.type}, lo slot vuole ${target.accepts}.`
+        `Tipo incompatibile: ${dragged.column} è ${dragged.type}, lo slot vuole ${target.accepts}.`,
       );
       return;
     }
@@ -92,9 +98,7 @@ export default function App() {
 
   if (!session) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-textmute">
-        Connecting…
-      </div>
+      <div className="min-h-screen flex items-center justify-center text-textmute">Connecting…</div>
     );
   }
 
@@ -121,10 +125,14 @@ export default function App() {
       </div>
       <DragOverlay dropAnimation={null}>
         {dragChip && (
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border
+          <div
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border
                           border-accent bg-panel shadow-card text-[12px] text-text font-mono
-                          opacity-90 pointer-events-none select-none">
-            <span className="text-[10px] text-accent font-bold">{dragChip.colType[0].toUpperCase()}</span>
+                          opacity-90 pointer-events-none select-none"
+          >
+            <span className="text-[10px] text-accent font-bold">
+              {dragChip.colType[0].toUpperCase()}
+            </span>
             {dragChip.column}
           </div>
         )}

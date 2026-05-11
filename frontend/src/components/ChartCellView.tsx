@@ -21,7 +21,11 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
   const isCascading = useNotebookStore((s) => s.isCascading);
   const truncateFrom = useNotebookStore((s) => s.truncateFrom);
   const [filterHint, setFilterHint] = useState<string | null>(null);
-  const [timelineRange, setTimelineRange] = useState<{ min: string; max: string; xCol: string } | null>(null);
+  const [timelineRange, setTimelineRange] = useState<{
+    min: string;
+    max: string;
+    xCol: string;
+  } | null>(null);
 
   // Chart-triggered filter. `applyChainAfterChart` replaces the previous
   // same-chart filter (if any) before cascading — so clicking a *different*
@@ -43,53 +47,68 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
     if (cell.opId !== "viz_timeline" || !timelineRange || filtering) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      applyFilter([{ op_id: "filter_range", params: { column: timelineRange.xCol, min: timelineRange.min, max: timelineRange.max } }]);
+      applyFilter([
+        {
+          op_id: "filter_range",
+          params: { column: timelineRange.xCol, min: timelineRange.min, max: timelineRange.max },
+        },
+      ]);
     }, 700);
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
   }, [timelineRange]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Build the merged spec: add brush for scatter, dataZoom for timeline
   const spec = buildInteractiveSpec(cell.opId, cell.spec);
 
   // For timeline, override datazoom handler inline so we can access echartsRef as fallback
-  const baseEvents = buildEventHandlers(cell.opId, cell.spec, applyFilter, setFilterHint, setTimelineRange);
-  const onEvents = cell.opId === "viz_timeline"
-    ? {
-        ...baseEvents,
-        datazoom: (params: unknown) => {
-          const p = params as {
-            startValue?: unknown; endValue?: unknown;
-            batch?: { startValue?: unknown; endValue?: unknown }[];
-          };
-          const xCol = cell.spec._x as string | undefined;
-          if (!xCol) return;
+  const baseEvents = buildEventHandlers(
+    cell.opId,
+    cell.spec,
+    applyFilter,
+    setFilterHint,
+    setTimelineRange,
+  );
+  const onEvents =
+    cell.opId === "viz_timeline"
+      ? {
+          ...baseEvents,
+          datazoom: (params: unknown) => {
+            const p = params as {
+              startValue?: unknown;
+              endValue?: unknown;
+              batch?: { startValue?: unknown; endValue?: unknown }[];
+            };
+            const xCol = cell.spec._x as string | undefined;
+            if (!xCol) return;
 
-          // Primary: batch or top-level
-          const raw = p.batch?.[0] ?? p;
-          let sv = raw.startValue;
-          let ev = raw.endValue;
+            // Primary: batch or top-level
+            const raw = p.batch?.[0] ?? p;
+            let sv = raw.startValue;
+            let ev = raw.endValue;
 
-          // Fallback: read from ECharts instance option
-          if (sv === undefined || ev === undefined) {
-            const opt = echartsRef.current?.getEchartsInstance()?.getOption() as
-              { dataZoom?: { startValue?: unknown; endValue?: unknown }[] } | undefined;
-            sv = opt?.dataZoom?.[0]?.startValue;
-            ev = opt?.dataZoom?.[0]?.endValue;
-          }
+            // Fallback: read from ECharts instance option
+            if (sv === undefined || ev === undefined) {
+              const opt = echartsRef.current?.getEchartsInstance()?.getOption() as
+                | { dataZoom?: { startValue?: unknown; endValue?: unknown }[] }
+                | undefined;
+              sv = opt?.dataZoom?.[0]?.startValue;
+              ev = opt?.dataZoom?.[0]?.endValue;
+            }
 
-          if (sv === undefined || ev === undefined) return;
-          const toDate = (v: unknown) =>
-            typeof v === "number" ? new Date(v).toISOString().split("T")[0] : String(v);
-          const min = toDate(sv);
-          const max = toDate(ev);
-          setFilterHint(`${xCol}: ${min} → ${max}`);
-          setTimelineRange({ min, max, xCol });
-        },
-      }
-    : baseEvents;
+            if (sv === undefined || ev === undefined) return;
+            const toDate = (v: unknown) =>
+              typeof v === "number" ? new Date(v).toISOString().split("T")[0] : String(v);
+            const min = toDate(sv);
+            const max = toDate(ev);
+            setFilterHint(`${xCol}: ${min} → ${max}`);
+            setTimelineRange({ min, max, xCol });
+          },
+        }
+      : baseEvents;
 
-  const chartTitle =
-    (cell.spec?.title as { text?: string } | undefined)?.text ?? "Chart";
+  const chartTitle = (cell.spec?.title as { text?: string } | undefined)?.text ?? "Chart";
 
   const exportPng = () => {
     const instance = echartsRef.current?.getEchartsInstance();
@@ -103,12 +122,14 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
 
   return (
     <div className="bg-panel border border-border rounded-lg shadow-card overflow-hidden">
-      <header className="flex items-start justify-between gap-3 px-3.5 py-2.5
-                         bg-panel2 border-b border-border">
+      <header
+        className="flex items-start justify-between gap-3 px-3.5 py-2.5
+                         bg-panel2 border-b border-border"
+      >
         <div className="flex flex-col gap-1 min-w-0">
           <div className="flex items-center gap-2">
             <span className="text-[10px] uppercase tracking-[1.4px] text-accent font-semibold flex-shrink-0">
-              ▦ Grafico
+              ▦ Chart
             </span>
             <span className="text-[12px] text-textdim">{chartTitle}</span>
           </div>
@@ -127,22 +148,20 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
           )}
         </div>
         <div className="flex items-center gap-3 ml-auto">
-          {filtering && (
-            <span className="text-[11px] text-textmute animate-pulse">Filtrando…</span>
-          )}
+          {filtering && <span className="text-[11px] text-textmute animate-pulse">Filtering…</span>}
           {filterHint && !filtering && (
             <span className="text-[11px] text-textdim">{filterHint}</span>
           )}
           <button
             onClick={exportPng}
-            title="Esporta come PNG"
+            title="Export as PNG"
             className="text-[11px] text-textmute hover:text-text transition-colors px-1"
           >
             ↓ PNG
           </button>
           <button
             onClick={() => truncateFrom(cellIndex)}
-            title="Elimina questa cella e quelle sotto"
+            title="Delete this cell and all cells below"
             className="text-[11px] text-textmute hover:text-red-600 transition-colors px-1"
           >
             ✕
@@ -153,7 +172,7 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
       <div className="relative">
         {filtering && (
           <div className="absolute inset-0 bg-white/50 z-10 flex items-center justify-center">
-            <span className="text-[12px] text-accent font-medium">Applicando filtro…</span>
+            <span className="text-[12px] text-accent font-medium">Applying filter…</span>
           </div>
         )}
         {cell.opId === "viz_map" ? (
@@ -175,7 +194,9 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
       <div className="px-3.5 py-2 border-t border-border bg-panel2 flex items-center justify-between gap-3">
         <FilterInstruction opId={cell.opId} />
         {cell.opId === "viz_timeline" && timelineRange && !filtering && (
-          <span className="text-[11px] text-textdim">{timelineRange.min} → {timelineRange.max}</span>
+          <span className="text-[11px] text-textdim">
+            {timelineRange.min} → {timelineRange.max}
+          </span>
         )}
       </div>
     </div>
@@ -217,7 +238,7 @@ function buildInteractiveSpec(opId: string, spec: Record<string, unknown>) {
           textStyle: { color: "#64748b", fontSize: 10 },
         },
       ],
-      grid: { ...(spec.grid as object ?? {}), bottom: 60 },
+      grid: { ...((spec.grid as object) ?? {}), bottom: 60 },
     };
   }
   return spec;
@@ -316,7 +337,8 @@ function buildEventHandlers(
     return {
       datazoom: (params) => {
         const p = params as {
-          startValue?: unknown; endValue?: unknown;
+          startValue?: unknown;
+          endValue?: unknown;
           batch?: { startValue?: unknown; endValue?: unknown }[];
         };
         console.log("[tl:datazoom] raw params=", JSON.stringify(p));
@@ -356,9 +378,18 @@ function buildEventHandlers(
         const xEdges = spec._xBinEdges as unknown[] | undefined;
         const yEdges = spec._yBinEdges as unknown[] | undefined;
 
-        const makeOp = (col: string, idx: number, colType: string | undefined, edges: unknown[] | undefined, label: string) => {
+        const makeOp = (
+          col: string,
+          idx: number,
+          colType: string | undefined,
+          edges: unknown[] | undefined,
+          label: string,
+        ) => {
           if ((colType === "numeric" || colType === "temporal") && edges) {
-            return { op_id: "filter_range", params: { column: col, min: edges[idx], max: edges[idx + 1] } };
+            return {
+              op_id: "filter_range",
+              params: { column: col, min: edges[idx], max: edges[idx + 1] },
+            };
           }
           return { op_id: "filter_equals", params: { column: col, value: label } };
         };
@@ -376,18 +407,15 @@ function buildEventHandlers(
 }
 
 // ── Filter instruction hint ───────────────────────────────────────────
-
 function FilterInstruction({ opId }: { opId: string }) {
   const hints: Record<string, string> = {
-    viz_histogram: "Clicca su una barra per filtrare i dati di quel bin.",
-    viz_bar_topn: "Clicca su una barra per filtrare per quella categoria.",
-    viz_scatter: "Usa il rettangolo o il lasso (toolbox in alto a destra) per selezionare punti e filtrare.",
-    viz_timeline: "Usa lo slider per selezionare un intervallo, poi clicca Applica.",
-    viz_heatmap: "Clicca su una cella per filtrare per quella combinazione di valori.",
+    viz_histogram: "Click on a bar to filter by that bin.",
+    viz_bar_topn: "Click on a bar to filter by that category.",
+    viz_scatter: "Use the rectangle or lasso tool (top right toolbox) to select points and filter.",
+    viz_timeline: "Use the slider to select a range, then click Apply.",
+    viz_heatmap: "Click on a cell to filter by that combination of values.",
   };
   const hint = hints[opId];
   if (!hint) return null;
-  return (
-    <p className="text-[11px] text-textmute italic">{hint}</p>
-  );
+  return <p className="text-[11px] text-textmute italic">{hint}</p>;
 }
