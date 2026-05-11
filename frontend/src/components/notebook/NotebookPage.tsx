@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 
 import type { CellData } from "@/api/types";
 import { useNotebookStore } from "@/store/notebook";
-import { ChartCellView } from "./ChartCellView";
-import { TableCellView } from "./TableCellView";
+import { ChartCellView } from "@/components/notebook/ChartCellView";
+import { TableCellView } from "@/components/notebook/TableCellView";
 
 export function NotebookPage() {
   const cells = useNotebookStore((s) => s.cells);

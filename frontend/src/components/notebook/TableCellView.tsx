@@ -4,9 +4,9 @@ import { useState } from "react";
 import type { TableCellData } from "@/api/types";
 import { useNotebookStore } from "@/store/notebook";
 import { useUIStore } from "@/store/ui";
-import { ManipulationPanel } from "./ManipulationPanel";
-import { TablePreview } from "./TablePreview";
-import { VisualizationPanel } from "./VisualizationPanel";
+import { ManipulationPanel } from "@/components/notebook/ManipulationPanel";
+import { TablePreview } from "@/components/notebook/TablePreview";
+import { VisualizationPanel } from "@/components/notebook/VisualizationPanel";
 
 type PanelMode = "none" | "manipulation" | "visualization";
 

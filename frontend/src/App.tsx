@@ -10,10 +10,10 @@ import {
 import { useEffect, useState } from "react";
 
 import { useHistory, useSession } from "@/api/hooks";
-import { ErrorToast } from "@/components/ErrorToast";
-import { Header } from "@/components/Header";
-import { NotebookPage } from "@/components/NotebookPage";
-import { UploadPanel } from "@/components/UploadPanel";
+import { ErrorToast } from "@/components/ui/ErrorToast";
+import { Header } from "@/components/layout/Header";
+import { NotebookPage } from "@/components/notebook/NotebookPage";
+import { UploadPanel } from "@/components/notebook/UploadPanel";
 import { useNotebookStore } from "@/store/notebook";
 import { useUIStore } from "@/store/ui";
 
