@@ -160,6 +160,8 @@ function OpForm({ op, stateId, onBack, onApply, isPending, error }: OpFormProps)
     </div>
   );
 }
+import { MultiSelect } from "./MultiSelect";
+
 const inputCls =
   "bg-panel text-text border border-border rounded-md text-[13px] px-2.5 py-2 w-full " +
   "focus:outline-none focus:border-accent focus:shadow-glow";
@@ -224,24 +226,13 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
   if (spec.kind === "columns_multi") {
     // Multi-select of column names (not values). Empty = all columns.
     return (
-      <div className="flex flex-col gap-1.5">
-        {label}
-        <select
-          multiple
-          value={(value as string[]) ?? []}
-          onChange={(e) => onChange(Array.from(e.target.selectedOptions, (o) => o.value))}
-          className={`${inputCls} min-h-[120px]`}
-        >
-          {schema.map((c) => (
-            <option key={c.name} value={c.name}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <span className="text-[10px] text-textmute">
-          Hold ⌘ / Ctrl for multiple selection. Empty = all columns.
-        </span>
-      </div>
+      <MultiSelect
+        label={spec.label}
+        options={schema.map((c) => c.name)}
+        selected={(value as string[]) ?? []}
+        onChange={onChange}
+        placeholder="Select columns (empty = all)..."
+      />
     );
   }
 
@@ -268,21 +259,13 @@ function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
   if (spec.kind === "multi_values_from_column") {
     const distincts = colStats?.distinct_values ?? [];
     return (
-      <div className="flex flex-col gap-1.5">
-        {label}
-        <select
-          multiple
-          value={(value as string[]) ?? []}
-          onChange={(e) => onChange(Array.from(e.target.selectedOptions, (o) => o.value))}
-          className={`${inputCls} min-h-[120px]`}
-        >
-          {distincts.map((v) => (
-            <option key={String(v)} value={String(v)}>
-              {String(v)}
-            </option>
-          ))}
-        </select>
-      </div>
+      <MultiSelect
+        label={spec.label}
+        options={distincts.map((v) => String(v))}
+        selected={(value as string[]) ?? []}
+        onChange={onChange}
+        placeholder="Select values..."
+      />
     );
   }
 

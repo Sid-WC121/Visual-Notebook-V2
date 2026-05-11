@@ -34,6 +34,15 @@ export default {
         pop: "0 8px 24px rgba(15,23,42,0.10), 0 1px 2px rgba(15,23,42,0.06)",
         glow: "0 0 0 3px rgba(79,70,229,0.18)",
       },
+      keyframes: {
+        "progress-ind": {
+          "0%": { transform: "translateX(-100%)" },
+          "100%": { transform: "translateX(100%)" },
+        },
+      },
+      animation: {
+        "progress-ind": "progress-ind 1.5s infinite linear",
+      },
     },
   },
   plugins: [],

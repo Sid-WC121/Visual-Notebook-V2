@@ -15,6 +15,8 @@ interface FilterOp {
   params: Record<string, unknown>;
 }
 
+import { SimpleTooltip } from "./Tooltip";
+
 export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
   const echartsRef = useRef<ReactECharts>(null);
   const applyChainAfterChart = useNotebookStore((s) => s.applyChainAfterChart);
@@ -152,20 +154,22 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
           {filterHint && !filtering && (
             <span className="text-[11px] text-textdim">{filterHint}</span>
           )}
-          <button
-            onClick={exportPng}
-            title="Export as PNG"
-            className="text-[11px] text-textmute hover:text-text transition-colors px-1"
-          >
-            ↓ PNG
-          </button>
-          <button
-            onClick={() => truncateFrom(cellIndex)}
-            title="Delete this cell and all cells below"
-            className="text-[11px] text-textmute hover:text-red-600 transition-colors px-1"
-          >
-            ✕
-          </button>
+          <SimpleTooltip content="Export as PNG">
+            <button
+              onClick={exportPng}
+              className="text-[11px] text-textmute hover:text-text transition-colors px-1"
+            >
+              ↓ PNG
+            </button>
+          </SimpleTooltip>
+          <SimpleTooltip content="Delete this cell and all cells below">
+            <button
+              onClick={() => truncateFrom(cellIndex)}
+              className="text-[11px] text-textmute hover:text-red-600 transition-colors px-1"
+            >
+              ✕
+            </button>
+          </SimpleTooltip>
         </div>
       </header>
 

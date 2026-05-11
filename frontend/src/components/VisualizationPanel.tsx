@@ -65,6 +65,8 @@ function InlineChip({
 
 // ── Slot drop target ──────────────────────────────────────────────────
 
+import { X, ArrowDown } from "lucide-react";
+
 function Slot({ cellId, slot }: { cellId: string; slot: ChartSlot }) {
   const slots = useUIStore((s) => s.slots);
   const clearSlot = useUIStore((s) => s.clearSlot);
@@ -85,33 +87,39 @@ function Slot({ cellId, slot }: { cellId: string; slot: ChartSlot }) {
     <div
       ref={setNodeRef}
       className={clsx(
-        "flex-1 min-w-[140px] rounded-lg border-[1.5px] p-2.5 transition-colors",
-        filled ? "bg-panel2 border-solid border-border2" : "bg-panel border-dashed border-border",
-        isOver && !incompatible && "border-accent bg-accent50",
+        "flex-1 min-w-[140px] rounded-lg border-2 p-3 transition-all duration-200",
+        filled
+          ? "bg-panel2 border-solid border-border2 shadow-sm"
+          : "bg-panel border-dashed border-border/60 hover:border-border2",
+        isOver && !incompatible && "border-accent bg-accent50 scale-[1.02]",
         incompatible && "border-danger bg-red-50",
       )}
     >
-      <div className="text-[9px] uppercase tracking-[0.9px] text-textmute font-semibold mb-1">
+      <div className="text-[10px] uppercase tracking-[1px] text-textmute font-bold mb-2 flex items-center justify-between">
         {slot.label}
+        {slot.accepts !== "any" && (
+          <span className="text-[9px] font-normal opacity-60">({slot.accepts})</span>
+        )}
       </div>
       {filled ? (
         <div
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded
-                        text-[11px] text-text font-mono bg-panel border border-border"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded
+                        text-[12px] text-text font-mono bg-panel border border-border shadow-sm animate-in fade-in zoom-in duration-200"
         >
           {filled.column}
           <button
             onClick={() => clearSlot(slot.name)}
-            className="inline-flex items-center justify-center w-3.5 h-3.5 ml-0.5
-                       rounded hover:bg-panel3 text-textmute hover:text-text text-[10px]"
+            className="inline-flex items-center justify-center w-4 h-4 ml-0.5
+                       rounded-full hover:bg-panel3 text-textmute hover:text-danger transition-colors"
             aria-label="clear"
           >
-            ×
+            <X size={12} />
           </button>
         </div>
       ) : (
-        <div className="text-[11px] text-textmute italic">
-          {incompatible ? "wrong type" : "Drop here"}
+        <div className="flex flex-col items-center justify-center py-2 text-textmute/40">
+          <ArrowDown size={18} className="mb-1" />
+          <div className="text-[10px] italic">{incompatible ? "wrong type" : "Drop column"}</div>
         </div>
       )}
     </div>

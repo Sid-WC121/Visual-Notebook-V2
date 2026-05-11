@@ -1,5 +1,6 @@
 import { useReset, useSession } from "@/api/hooks";
 import { formatNumber } from "@/lib/format";
+import { useNotebookStore } from "@/store/notebook";
 
 interface Props {
   totalRows?: number;
@@ -10,6 +11,7 @@ export function Header({ totalRows }: Props) {
   const { data: session } = useSession();
   const reset = useReset();
   const hasData = !!session?.has_data;
+  const isCascading = useNotebookStore((s) => s.isCascading);
 
   // Cookie session is sent automatically by the browser; no need to wire
   // axios. Just hit the endpoint — the server streams back a CSV.
@@ -19,9 +21,14 @@ export function Header({ totalRows }: Props) {
 
   return (
     <header
-      className="flex items-center justify-between gap-4 px-6 py-3.5
+      className="relative flex items-center justify-between gap-4 px-6 py-3.5
                        bg-panel border-b border-border"
     >
+      {isCascading && (
+        <div className="absolute bottom-[-1px] left-0 w-full h-[2px] overflow-hidden">
+          <div className="h-full bg-accent animate-progress-ind"></div>
+        </div>
+      )}
       <div className="flex items-center gap-2.5">
         <div className="w-2.5 h-2.5 rounded-sm bg-accent" />
         <h1 className="text-[15px] font-semibold tracking-tight">Visual Notebook</h1>
