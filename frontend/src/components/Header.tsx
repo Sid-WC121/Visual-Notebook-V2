@@ -21,8 +21,8 @@ export function Header({ totalRows }: Props) {
 
   return (
     <header
-      className="relative flex items-center justify-between gap-4 px-6 py-3.5
-                       bg-panel border-b border-border"
+      className="sticky top-0 z-50 flex items-center justify-between gap-4 px-6 py-3.5
+                       bg-white/80 backdrop-blur-md border-b border-border"
     >
       {isCascading && (
         <div className="absolute bottom-[-1px] left-0 w-full h-[2px] overflow-hidden">
