@@ -1,14 +1,10 @@
 import { useEffect } from "react";
-
 import { useUIStore } from "@/store/ui";
 
-/** Dismissable inline red banner. Auto-clears after 8s, or click × to close. */
 export function ErrorToast() {
   const error = useUIStore((s) => s.errorMessage);
   const setError = useUIStore((s) => s.setError);
 
-  // Auto-dismiss so the banner doesn't sit forever after a transient
-  // type-mismatch / parse error. Cleared on every new error too.
   useEffect(() => {
     if (!error) return;
     const t = setTimeout(() => setError(null), 8000);

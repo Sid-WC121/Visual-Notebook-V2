@@ -1,4 +1,5 @@
-import { useReset, useSession } from "@/api/hooks";
+import { useReset } from "@/hooks/useReset";
+import { useSession } from "@/hooks/useSession";
 import { formatNumber } from "@/lib/format";
 import { useNotebookStore } from "@/store/notebook";
 
@@ -6,15 +7,12 @@ interface Props {
   totalRows?: number;
 }
 
-/** Top bar — solid indigo dot, dataset meta, export + reset (when loaded). */
 export function Header({ totalRows }: Props) {
   const { data: session } = useSession();
   const reset = useReset();
   const hasData = !!session?.has_data;
   const isCascading = useNotebookStore((s) => s.isCascading);
 
-  // Cookie session is sent automatically by the browser; no need to wire
-  // axios. Just hit the endpoint — the server streams back a CSV.
   const onExport = () => {
     window.open("/api/export", "_blank");
   };

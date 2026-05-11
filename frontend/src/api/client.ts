@@ -1,10 +1,6 @@
 import axios from "axios";
+import type { ExecuteResponse } from "@/types/execution";
 
-import type { ExecuteResponse } from "./types";
-
-// `withCredentials: true` lets the session cookie ride along on every
-// request. The backend sets it on first response; the browser stores
-// and replays it. Vite proxies `/api/*` so no CORS host issues.
 export const http = axios.create({
   baseURL: "/api",
   withCredentials: true,
@@ -14,7 +10,6 @@ export const http = axios.create({
 http.interceptors.response.use(
   (r) => r,
   (err) => {
-    // Funnel API errors into a single "detail" string when present.
     const detail = err?.response?.data?.detail;
     if (typeof detail === "string") {
       err.message = detail;
@@ -22,12 +17,6 @@ http.interceptors.response.use(
     return Promise.reject(err);
   },
 );
-
-// ── Imperative helpers ────────────────────────────────────────────────
-// Used by the notebook store to chain calls during a cascade rebase.
-// React-Query hooks wrap these for components, but in store actions we
-// already orchestrate everything ourselves — calling axios directly is
-// simpler than going through useMutation.
 
 export async function branchOp(
   stateId: string,

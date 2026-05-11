@@ -1,6 +1,5 @@
 import { create } from "zustand";
-
-import type { OperationDef } from "@/api/types";
+import type { OperationDef } from "@/types/operations";
 
 export interface SlotMap {
   [slotName: string]: { column: string; type: string };
@@ -11,16 +10,13 @@ export interface ExtraMap {
 }
 
 interface UIState {
-  // Dialog
   dialogOp: OperationDef | null;
   openDialog: (op: OperationDef) => void;
   closeDialog: () => void;
 
-  // Error toast
   errorMessage: string | null;
   setError: (msg: string | null) => void;
 
-  // Viz panel state (shared across cells — only one viz panel open at a time)
   vizCellId: string | null;
   chartTypeId: string;
   slots: SlotMap;

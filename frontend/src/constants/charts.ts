@@ -1,30 +1,4 @@
-/** Chart-builder configuration — pills + slot specs. Mirrors the backend
- * `viz_*` operations exactly: changing one of these shapes here without
- * touching the corresponding `Operation` server-side will break the
- * dispatch.  */
-
-export interface ChartSlot {
-  name: string;
-  label: string;
-  accepts: "numeric" | "categorical" | "temporal" | "boolean" | "any";
-}
-
-export interface ChartExtra {
-  name: string;
-  label: string;
-  default: number;
-  step?: number;
-  min?: number;
-  max?: number;
-}
-
-export interface ChartType {
-  id: string;
-  label: string;
-  icon: string;
-  slots: ChartSlot[];
-  extras: ChartExtra[];
-}
+import { ChartType } from "@/types/charts";
 
 export const CHART_TYPES: ChartType[] = [
   {
@@ -65,9 +39,6 @@ export const CHART_TYPES: ChartType[] = [
     id: "viz_heatmap",
     label: "Heatmap",
     icon: "▦",
-    // x/y accept any column type — numeric axes get binned automatically.
-    // For metric heatmaps (mean of a value column), use Visualize ▾ → Heatmap
-    // from the menu instead.
     slots: [
       { name: "x", label: "X", accepts: "any" },
       { name: "y", label: "Y", accepts: "any" },

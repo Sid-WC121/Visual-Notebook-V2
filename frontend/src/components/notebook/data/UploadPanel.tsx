@@ -1,12 +1,7 @@
 import clsx from "clsx";
 import { useCallback, useRef, useState } from "react";
+import { useUpload } from "@/hooks/useUpload";
 
-import { useUpload } from "@/api/hooks";
-
-/**
- * Drop zone + click-to-browse. Light minimalist style: white card, dashed
- * grey border that turns indigo on hover/drag. No heavy gradients.
- */
 export function UploadPanel() {
   const upload = useUpload();
   const inputRef = useRef<HTMLInputElement>(null);

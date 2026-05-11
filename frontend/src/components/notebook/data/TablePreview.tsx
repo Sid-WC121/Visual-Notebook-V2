@@ -1,8 +1,8 @@
 import clsx from "clsx";
 import { useState } from "react";
-
-import { usePreview, useSchema } from "@/api/hooks";
-import type { ColumnType } from "@/api/types";
+import { usePreview } from "@/hooks/usePreview";
+import { useSchema } from "@/hooks/useSchema";
+import type { ColumnType } from "@/types/schema";
 import { formatCellValue, typeBadge } from "@/lib/format";
 
 const TYPE_BADGE_BG: Record<ColumnType, string> = {

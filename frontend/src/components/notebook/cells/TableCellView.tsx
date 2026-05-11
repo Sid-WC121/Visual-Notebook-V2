@@ -1,12 +1,11 @@
 import clsx from "clsx";
 import { useState } from "react";
-
-import type { TableCellData } from "@/api/types";
+import type { TableCellData } from "@/types/notebook";
 import { useNotebookStore } from "@/store/notebook";
 import { useUIStore } from "@/store/ui";
-import { ManipulationPanel } from "@/components/notebook/ManipulationPanel";
-import { TablePreview } from "@/components/notebook/TablePreview";
-import { VisualizationPanel } from "@/components/notebook/VisualizationPanel";
+import { ManipulationPanel } from "@/components/notebook/data/ManipulationPanel";
+import { TablePreview } from "@/components/notebook/data/TablePreview";
+import { VisualizationPanel } from "@/components/notebook/charts/VisualizationPanel";
 
 type PanelMode = "none" | "manipulation" | "visualization";
 
@@ -43,9 +42,7 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
 
   return (
     <div className="flex flex-col">
-      {/* Cell card */}
       <div className="bg-panel border border-border rounded-lg shadow-card overflow-hidden">
-        {/* Header */}
         <header
           className="flex items-start justify-between gap-3 px-3.5 py-2.5
                            bg-panel2 border-b border-border"
@@ -97,11 +94,9 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
           </div>
         </header>
 
-        {/* Table preview */}
         <TablePreview stateId={cell.stateId} />
       </div>
 
-      {/* Toolbar below */}
       <div className="mt-3 flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <button
@@ -130,7 +125,6 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
           </button>
         </div>
 
-        {/* Inline panel */}
         {panel !== "none" && (
           <div
             className="bg-panel border border-border rounded-lg p-4 shadow-card

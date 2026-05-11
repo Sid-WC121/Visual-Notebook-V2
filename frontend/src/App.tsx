@@ -8,12 +8,12 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { useEffect, useState } from "react";
-
-import { useHistory, useSession } from "@/api/hooks";
+import { useHistory } from "@/hooks/useHistory";
+import { useSession } from "@/hooks/useSession";
 import { ErrorToast } from "@/components/ui/ErrorToast";
 import { Header } from "@/components/layout/Header";
 import { NotebookPage } from "@/components/notebook/NotebookPage";
-import { UploadPanel } from "@/components/notebook/UploadPanel";
+import { UploadPanel } from "@/components/notebook/data/UploadPanel";
 import { useNotebookStore } from "@/store/notebook";
 import { useUIStore } from "@/store/ui";
 
@@ -29,7 +29,6 @@ export default function App() {
 
   const { data: history } = useHistory(!!session?.has_data);
 
-  // Initialize notebook root cell once after upload/page reload
   useEffect(() => {
     if (!session?.has_data || cells.length > 0 || !history) return;
     const root = history.states.find((s) => s.parent_id === null) ?? history.states[0];
@@ -41,21 +40,18 @@ export default function App() {
       description: root.description,
       rowCount: root.count,
       lineage: [],
-      // Root cell represents the uploaded dataset — no op produced it.
+
       opChain: [],
     });
   }, [session?.has_data, history, cells.length, initNotebook]);
 
-  // Clear notebook when dataset is removed (only once session is confirmed loaded)
   useEffect(() => {
-    if (session === undefined) return; // still loading — don't clear persisted state
+    if (session === undefined) return;
     if (!session.has_data && cells.length > 0) {
       truncateFrom(0);
     }
-  }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [session]);
 
-  // When the persisted root stateId no longer matches the backend, reset
-  // (handles server restart / new dataset upload since last session)
   useEffect(() => {
     if (!session?.has_data || !history || history.states.length === 0) return;
     if (cells.length === 0) return;
@@ -64,7 +60,7 @@ export default function App() {
     if (rootStateId && backendRoot && rootStateId !== backendRoot.id) {
       truncateFrom(0);
     }
-  }, [session?.has_data, history]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [session?.has_data, history]);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
@@ -84,7 +80,6 @@ export default function App() {
 
     if (!dragged || !target || target.kind !== "vp-slot") return;
 
-    // Only accept drops targeting the currently open viz panel
     if (target.cellId !== vizCellId) return;
 
     if (target.accepts !== "any" && dragged.type !== target.accepts) {

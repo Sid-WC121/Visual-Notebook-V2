@@ -1,5 +1,3 @@
-/** Small formatting helpers shared across components. */
-
 export function formatNumber(n: number): string {
   return n.toLocaleString();
 }
@@ -16,7 +14,6 @@ export function formatType(kind: string): string {
   return kind.charAt(0).toUpperCase() + kind.slice(1);
 }
 
-/** One-letter type badge for column chips. */
 export function typeBadge(kind: string): string {
   switch (kind) {
     case "numeric":

@@ -30,7 +30,6 @@ const TYPE_DOT: Record<string, string> = {
   other: "bg-slate-300",
 };
 
-/** Schema rendered as a grid of compact cards. */
 export function SchemaView({ payload }: { payload: Payload }) {
   const counts = payload.columns.reduce<Record<string, number>>((acc, c) => {
     acc[c.type] = (acc[c.type] ?? 0) + 1;

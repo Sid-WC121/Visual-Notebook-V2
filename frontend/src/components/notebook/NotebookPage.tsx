@@ -1,16 +1,14 @@
 import { useEffect, useRef } from "react";
-
-import type { CellData } from "@/api/types";
+import type { CellData } from "@/types/notebook";
 import { useNotebookStore } from "@/store/notebook";
-import { ChartCellView } from "@/components/notebook/ChartCellView";
-import { TableCellView } from "@/components/notebook/TableCellView";
+import { ChartCellView } from "@/components/notebook/cells/ChartCellView";
+import { TableCellView } from "@/components/notebook/cells/TableCellView";
 
 export function NotebookPage() {
   const cells = useNotebookStore((s) => s.cells);
   const bottomRef = useRef<HTMLDivElement>(null);
   const prevLength = useRef(cells.length);
 
-  // Scroll to new cell when appended
   useEffect(() => {
     if (cells.length > prevLength.current) {
       bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });

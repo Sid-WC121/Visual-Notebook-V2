@@ -1,4 +1,5 @@
-import type { ColumnType, ParamSpec } from "@/api/types";
+import type { ColumnType } from "@/types/schema";
+import type { ParamSpec } from "@/types/operations";
 import { MultiSelect } from "@/components/ui/MultiSelect";
 
 const inputCls =
@@ -63,7 +64,6 @@ export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
   }
 
   if (spec.kind === "columns_multi") {
-    // Multi-select of column names (not values). Empty = all columns.
     return (
       <MultiSelect
         label={spec.label}

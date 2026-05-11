@@ -1,18 +1,21 @@
 import ReactECharts from "echarts-for-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-
-import type { ChartCellData, MapPayload } from "@/api/types";
+import type { ChartCellData } from "@/types/notebook";
+import type { MapPayload } from "@/types/execution";
 import { useNotebookStore } from "@/store/notebook";
-import { MapCanvas } from "@/components/notebook/MapCanvas";
-import { ChartHeader } from "@/components/notebook/ChartHeader";
-import { EChartsWrapper } from "@/components/notebook/EChartsWrapper";
+import { MapCanvas } from "@/components/notebook/charts/MapCanvas";
+import { ChartHeader } from "@/components/notebook/charts/ChartHeader";
+import { EChartsWrapper } from "@/components/notebook/charts/EChartsWrapper";
+import {
+  FilterOp,
+  buildInteractiveSpec,
+  buildEventHandlers,
+} from "@/components/notebook/charts/lib/chartInteractivity";
 
 interface ChartCellViewProps {
   cell: ChartCellData;
   cellIndex: number;
 }
-
-import { FilterOp, buildInteractiveSpec, buildEventHandlers } from "@/lib/chartInteractivity";
 
 export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
   const echartsRef = useRef<ReactECharts>(null);
@@ -26,10 +29,6 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
     xCol: string;
   } | null>(null);
 
-  // Chart-triggered filter. `applyChainAfterChart` replaces the previous
-  // same-chart filter (if any) before cascading — so clicking a *different*
-  // histogram bin / bar / scatter brush feels like swapping the selection,
-  // not AND-ing the two filters together.
   const applyFilter = useCallback(
     async (ops: FilterOp[]) => {
       setFilterHint(null);
@@ -40,7 +39,6 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
 
   const filtering = isCascading;
 
-  // Auto-apply timeline filter 700 ms after the slider stops moving
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (cell.opId !== "viz_timeline" || !timelineRange || filtering) return;
@@ -56,12 +54,10 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [timelineRange]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [timelineRange]);
 
-  // Build the merged spec: add brush for scatter, dataZoom for timeline
   const spec = buildInteractiveSpec(cell.opId, cell.spec);
 
-  // For timeline, override datazoom handler inline so we can access echartsRef as fallback
   const baseEvents = buildEventHandlers(
     cell.opId,
     cell.spec,
@@ -82,12 +78,10 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
             const xCol = cell.spec._x as string | undefined;
             if (!xCol) return;
 
-            // Primary: batch or top-level
             const raw = p.batch?.[0] ?? p;
             let sv = raw.startValue;
             let ev = raw.endValue;
 
-            // Fallback: read from ECharts instance option
             if (sv === undefined || ev === undefined) {
               const opt = echartsRef.current?.getEchartsInstance()?.getOption() as
                 | { dataZoom?: { startValue?: unknown; endValue?: unknown }[] }
@@ -137,9 +131,6 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
           </div>
         )}
         {cell.opId === "viz_map" ? (
-          // Maps come back from the backend as a custom `MapPayload`
-          // (`{kind, center, points, ...}`), not an ECharts option — render
-          // them with Leaflet via `MapCanvas` instead.
           <MapCanvas payload={cell.spec as unknown as MapPayload} />
         ) : (
           <EChartsWrapper spec={spec} onEvents={onEvents} echartsRef={echartsRef} />
@@ -158,7 +149,6 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
   );
 }
 
-// ── Filter instruction hint ───────────────────────────────────────────
 function FilterInstruction({ opId }: { opId: string }) {
   const hints: Record<string, string> = {
     viz_histogram: "Click on a bar to filter by that bin.",

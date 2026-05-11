@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { useColumnStats, useSchema } from "@/api/hooks";
-import type { OperationDef } from "@/api/types";
+import { useColumnStats } from "@/hooks/useColumnStats";
+import { useSchema } from "@/hooks/useSchema";
+import type { OperationDef } from "@/types/operations";
 import { Field } from "@/components/ui/Field";
 
 export interface OpFormProps {
@@ -17,7 +18,6 @@ export function OpForm({ op, stateId, onBack, onApply, isPending, error }: OpFor
   const [values, setValues] = useState<Record<string, unknown>>({});
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setValues((prevValues) => {
       const init: Record<string, unknown> = { ...prevValues };
       let changed = false;
@@ -39,7 +39,7 @@ export function OpForm({ op, stateId, onBack, onApply, isPending, error }: OpFor
 
   useEffect(() => {
     if (!colStats.data) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+
     setValues((prev) => {
       let changed = false;
       const next = { ...prev };

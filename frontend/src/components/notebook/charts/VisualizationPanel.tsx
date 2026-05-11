@@ -1,17 +1,16 @@
 import { useDroppable } from "@dnd-kit/core";
 import clsx from "clsx";
 import { useEffect } from "react";
-
-import { useSchema } from "@/api/hooks";
-import type { TableCellData } from "@/api/types";
-import { CHART_TYPES, type ChartSlot } from "@/lib/chartTypes";
+import { useSchema } from "@/hooks/useSchema";
+import type { TableCellData } from "@/types/notebook";
+import { CHART_TYPES } from "@/constants/charts";
+import { type ChartSlot } from "@/types/charts";
 import { useNotebookStore } from "@/store/notebook";
 import { useUIStore } from "@/store/ui";
 import { typeBadge } from "@/lib/format";
-import type { ColumnType, SchemaColumn } from "@/api/types";
+import type { ColumnType, SchemaColumn } from "@/types/schema";
 import { useDraggable } from "@dnd-kit/core";
-
-// ── Inline column chip for dragging ──────────────────────────────────
+import { X, ArrowDown } from "lucide-react";
 
 const ICON_BG: Record<ColumnType, string> = {
   numeric: "bg-indigo-50 text-indigo-700",
@@ -62,10 +61,6 @@ function InlineChip({
     </div>
   );
 }
-
-// ── Slot drop target ──────────────────────────────────────────────────
-
-import { X, ArrowDown } from "lucide-react";
 
 function Slot({ cellId, slot }: { cellId: string; slot: ChartSlot }) {
   const slots = useUIStore((s) => s.slots);
@@ -126,8 +121,6 @@ function Slot({ cellId, slot }: { cellId: string; slot: ChartSlot }) {
   );
 }
 
-// ── Main component ────────────────────────────────────────────────────
-
 interface VisualizationPanelProps {
   cell: TableCellData;
   cellIndex: number;
@@ -151,13 +144,12 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
   const setSlot = useUIStore((s) => s.setSlot);
   const active = CHART_TYPES.find((c) => c.id === chartTypeId) ?? CHART_TYPES[0];
 
-  // Initialize extras when chart type changes
   useEffect(() => {
     if (active.extras.length === 0) return;
     const next: Record<string, number> = {};
     for (const e of active.extras) next[e.name] = e.default;
     setExtras(next);
-  }, [chartTypeId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [chartTypeId]);
 
   const mySlots = vizCellId === cell.id ? slots : {};
   const allFilled = active.slots.every((s) => mySlots[s.name]);
@@ -172,7 +164,6 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
     if (!useNotebookStore.getState().cascadeError) onClose();
   };
 
-  // Click-to-assign: fill the first empty slot that accepts this column type
   const makeAssignHandler = (col: SchemaColumn) => () => {
     const firstEmpty = active.slots.find((s) => {
       const alreadyFilled = !!mySlots[s.name];
@@ -182,7 +173,6 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
     if (firstEmpty) setSlot(firstEmpty.name, col.name, col.type);
   };
 
-  // Group columns by type for the inline palette
   const TYPE_ORDER: ColumnType[] = ["numeric", "temporal", "categorical", "boolean", "other"];
   type ColumnType = "numeric" | "temporal" | "categorical" | "boolean" | "other";
   const grouped = new Map<ColumnType, SchemaColumn[]>();
@@ -194,7 +184,6 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Chart type pills */}
       <div className="flex flex-wrap gap-1.5">
         {CHART_TYPES.map((c) => (
           <button
@@ -215,7 +204,6 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
       </div>
 
       <div className="flex gap-3">
-        {/* Inline column palette */}
         <div className="flex-shrink-0 w-[180px]">
           <p className="text-[9px] uppercase tracking-[0.9px] text-textmute font-semibold mb-2">
             Colonne
@@ -236,7 +224,6 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
           </div>
         </div>
 
-        {/* Slots + extras */}
         <div className="flex-1 flex flex-col gap-2">
           <div className="flex flex-wrap gap-2">
             {active.slots.map((s) => (
