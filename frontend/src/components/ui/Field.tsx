@@ -1,10 +1,11 @@
 import type { ColumnType } from "@/types/schema";
 import type { ParamSpec } from "@/types/operations";
 import { MultiSelect } from "@/components/ui/MultiSelect";
+import { cn } from "@/lib/utils";
 
 const inputCls =
-  "bg-panel text-text border border-border rounded-md text-[13px] px-2.5 py-2 w-full " +
-  "focus:outline-none focus:border-accent focus:shadow-glow";
+  "bg-panel border border-border rounded-md text-[13px] px-2.5 py-2 w-full " +
+  "focus:outline-none focus:border-accent focus:shadow-glow transition-colors";
 
 export interface FieldProps {
   spec: ParamSpec;
@@ -38,23 +39,25 @@ export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
       return true;
     };
     const opts = schema.filter((c) => filter(c.type));
+    const val = (value as string) ?? "";
+
     return (
       <div className="flex flex-col gap-1.5">
         {label}
         <select
-          value={(value as string) ?? ""}
+          value={val}
           onChange={(e) => onChange(e.target.value)}
-          className={inputCls}
+          className={cn(inputCls, val === "" ? "text-textmute" : "text-text")}
         >
           {optional ? (
-            <option value="">— none (count rows) —</option>
+            <option value="">(None - count rows)</option>
           ) : (
-            <option value="" disabled>
-              —
+            <option value="" disabled hidden>
+              Select a column...
             </option>
           )}
           {opts.map((c) => (
-            <option key={c.name} value={c.name}>
+            <option key={c.name} value={c.name} className="text-text">
               {c.name}
             </option>
           ))}
@@ -77,16 +80,21 @@ export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
 
   if (spec.kind === "value_from_column") {
     const distincts = colStats?.distinct_values ?? [];
+    const val = (value as string) ?? "";
+
     return (
       <div className="flex flex-col gap-1.5">
         {label}
         <select
-          value={(value as string) ?? ""}
+          value={val}
           onChange={(e) => onChange(e.target.value)}
-          className={inputCls}
+          className={cn(inputCls, val === "" ? "text-textmute" : "text-text")}
         >
+          <option value="" disabled hidden>
+            Select a value...
+          </option>
           {distincts.map((v) => (
-            <option key={String(v)} value={String(v)}>
+            <option key={String(v)} value={String(v)} className="text-text">
               {String(v)}
             </option>
           ))}
@@ -109,16 +117,21 @@ export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
   }
 
   if (spec.kind === "enum") {
+    const val = (value as string) ?? "";
+    const placeholder = `Select ${spec.label.toLowerCase()}...`;
     return (
       <div className="flex flex-col gap-1.5">
         {label}
         <select
-          value={(value as string) ?? ""}
+          value={val}
           onChange={(e) => onChange(e.target.value)}
-          className={inputCls}
+          className={cn(inputCls, val === "" ? "text-textmute" : "text-text")}
         >
+          <option value="" disabled hidden>
+            {placeholder}
+          </option>
           {(spec.options ?? []).map((o) => (
-            <option key={o} value={o}>
+            <option key={o} value={o} className="text-text">
               {o}
             </option>
           ))}
@@ -126,6 +139,7 @@ export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
       </div>
     );
   }
+
 
   if (spec.kind === "number" || spec.kind === "int") {
     return (
@@ -136,7 +150,7 @@ export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
           step={spec.kind === "int" ? 1 : "any"}
           value={(value as number) ?? 0}
           onChange={(e) => onChange(Number(e.target.value))}
-          className={inputCls}
+          className={cn(inputCls, "text-text")}
         />
       </div>
     );
@@ -149,7 +163,7 @@ export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
         type="text"
         value={(value as string) ?? ""}
         onChange={(e) => onChange(e.target.value)}
-        className={inputCls}
+        className={cn(inputCls, "text-text")}
       />
     </div>
   );

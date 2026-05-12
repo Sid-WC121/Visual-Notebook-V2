@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import { useUIStore } from "@/store/ui";
+import { Button } from "./Button";
+import { X, AlertCircle } from "lucide-react";
 
 export function ErrorToast() {
   const error = useUIStore((s) => s.errorMessage);
@@ -19,24 +21,19 @@ export function ErrorToast() {
                    bg-red-50 border border-red-200 border-l-[3px] border-l-danger
                    text-red-700 font-mono text-[12px]"
       >
-        <span
-          className="w-4 h-4 rounded-full bg-danger text-white text-[11px]
-                         font-bold flex items-center justify-center flex-shrink-0"
-        >
-          !
-        </span>
+        <AlertCircle size={16} className="text-danger flex-shrink-0" />
         <span className="flex-1 min-w-0">
           <span className="font-semibold">Error:</span> {error}
         </span>
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={() => setError(null)}
-          aria-label="Chiudi"
-          className="flex-shrink-0 w-5 h-5 inline-flex items-center justify-center
-                     rounded text-red-600 hover:bg-red-100 hover:text-red-800
-                     transition-colors text-[14px] leading-none"
+          aria-label="Close"
+          className="flex-shrink-0 px-1 text-red-600 hover:bg-red-100 hover:text-red-800 border-none"
         >
-          ×
-        </button>
+          <X size={16} />
+        </Button>
       </div>
     </div>
   );

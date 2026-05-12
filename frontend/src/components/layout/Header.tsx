@@ -2,6 +2,8 @@ import { useReset } from "@/hooks/useReset";
 import { useSession } from "@/hooks/useSession";
 import { formatNumber } from "@/lib/format";
 import { useNotebookStore } from "@/store/notebook";
+import { Download, Upload } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 
 interface Props {
   totalRows?: number;
@@ -18,10 +20,7 @@ export function Header({ totalRows }: Props) {
   };
 
   return (
-    <header
-      className="sticky top-0 z-50 flex items-center justify-between gap-4 px-6 py-3.5
-                       bg-white/80 backdrop-blur-md border-b border-border"
-    >
+    <header className="sticky top-0 z-50 flex items-center justify-between gap-4 px-6 py-3.5 bg-white/80 backdrop-blur-md border-b border-border">
       {isCascading && (
         <div className="absolute bottom-[-1px] left-0 w-full h-[2px] overflow-hidden">
           <div className="h-full bg-accent animate-progress-ind"></div>
@@ -37,22 +36,14 @@ export function Header({ totalRows }: Props) {
           <>
             <span className="text-text font-semibold">{session?.dataset_name}</span>
             {totalRows !== undefined && <span>· {formatNumber(totalRows)} rows</span>}
-            <button
-              onClick={onExport}
-              className="ml-3 px-3 py-1.5 rounded-md text-[12px] font-sans
-                         bg-accent text-white border border-accent
-                         hover:bg-indigo-700 hover:border-indigo-700 transition-colors"
-            >
+            <Button onClick={onExport} className="ml-3" variant="primary">
+              <Download size={14} />
               Export CSV
-            </button>
-            <button
-              onClick={() => reset.mutate()}
-              className="px-3 py-1.5 rounded-md text-[12px] font-sans
-                         bg-panel border border-border hover:bg-panel2
-                         hover:border-border2 transition-colors text-text"
-            >
+            </Button>
+            <Button onClick={() => reset.mutate()} variant="secondary">
+              <Upload size={14} />
               Change file
-            </button>
+            </Button>
           </>
         ) : (
           <span>no dataset loaded</span>

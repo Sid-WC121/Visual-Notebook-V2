@@ -1,4 +1,3 @@
-import clsx from "clsx";
 import { useState } from "react";
 import type { TableCellData } from "@/types/notebook";
 import { useNotebookStore } from "@/store/notebook";
@@ -6,6 +5,8 @@ import { useUIStore } from "@/store/ui";
 import { ManipulationPanel } from "@/components/notebook/data/ManipulationPanel";
 import { TablePreview } from "@/components/notebook/data/TablePreview";
 import { VisualizationPanel } from "@/components/notebook/charts/VisualizationPanel";
+import { Button } from "@/components/ui/Button";
+import { X, LayoutGrid, BarChart3 } from "lucide-react";
 
 type PanelMode = "none" | "manipulation" | "visualization";
 
@@ -83,13 +84,15 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
               ↓ CSV
             </a>
             {!isRoot && (
-              <button
+              <Button
+                variant="danger"
+                size="sm"
                 onClick={() => truncateFrom(cellIndex)}
                 title="Delete this cell and all cells below"
-                className="text-[11px] text-textmute hover:text-red-600 transition-colors px-1"
+                className="px-1 border-none"
               >
-                ✕
-              </button>
+                <X size={14} />
+              </Button>
             )}
           </div>
         </header>
@@ -99,30 +102,20 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
 
       <div className="mt-3 flex flex-col gap-2">
         <div className="flex items-center gap-2">
-          <button
+          <Button
             onClick={() => handleOpenPanel("manipulation")}
-            className={clsx(
-              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border",
-              "text-[12px] font-medium transition-colors",
-              panel === "manipulation"
-                ? "bg-accent border-accent text-white"
-                : "bg-panel border-border text-text hover:bg-panel2 hover:border-border2",
-            )}
+            variant={panel === "manipulation" ? "primary" : "secondary"}
+            className="rounded-lg"
           >
-            <span className="text-[14px]">⊞</span>+ Manipulation
-          </button>
-          <button
+            <LayoutGrid size={14} /> Manipulation
+          </Button>
+          <Button
             onClick={() => handleOpenPanel("visualization")}
-            className={clsx(
-              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border",
-              "text-[12px] font-medium transition-colors",
-              panel === "visualization"
-                ? "bg-accent border-accent text-white"
-                : "bg-panel border-border text-text hover:bg-panel2 hover:border-border2",
-            )}
+            variant={panel === "visualization" ? "primary" : "secondary"}
+            className="rounded-lg"
           >
-            <span className="text-[14px]">▦</span>+ Visualization
-          </button>
+            <BarChart3 size={14} /> Visualization
+          </Button>
         </div>
 
         {panel !== "none" && (
@@ -134,12 +127,9 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
               <span className="text-[11px] uppercase tracking-[1px] font-semibold text-accent">
                 {panel === "manipulation" ? "Data Manipulation" : "Visualization"}
               </span>
-              <button
-                onClick={handleClose}
-                className="text-textmute hover:text-text transition-colors text-[14px] px-1"
-              >
-                ✕
-              </button>
+              <Button variant="ghost" size="sm" onClick={handleClose} className="px-1">
+                <X size={16} />
+              </Button>
             </div>
 
             {panel === "manipulation" && (

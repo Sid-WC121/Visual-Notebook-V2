@@ -265,7 +265,7 @@ OPERATIONS: list[Operation] = [
     # Data
     Operation("sort_by", "Sort by column", "Data", "data", [
         ParamSpec("column", "column", "Column"),
-        ParamSpec("order", "enum", "Order", options=["asc", "desc"], default="asc"),
+        ParamSpec("order", "enum", "Order", options=["asc", "desc"]),
     ], _sort_by),
     Operation("keep_top_n", "Keep top N rows", "Data", "data", [
         ParamSpec("n", "int", "N", default=100),

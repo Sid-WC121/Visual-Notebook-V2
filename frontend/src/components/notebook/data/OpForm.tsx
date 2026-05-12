@@ -3,6 +3,8 @@ import { useColumnStats } from "@/hooks/useColumnStats";
 import { useSchema } from "@/hooks/useSchema";
 import type { OperationDef } from "@/types/operations";
 import { Field } from "@/components/ui/Field";
+import { Button } from "@/components/ui/Button";
+import { ChevronLeft } from "lucide-react";
 
 export interface OpFormProps {
   op: OperationDef;
@@ -37,6 +39,19 @@ export function OpForm({ op, stateId, onBack, onApply, isPending, error }: OpFor
   const chosenColumn = (columnParamName ? values[columnParamName] : "") as string;
   const colStats = useColumnStats(chosenColumn || null, stateId, !!chosenColumn);
 
+  const isValid = op.params.every((p) => {
+    const val = values[p.name];
+    if (p.kind.startsWith("column")) {
+      if (p.kind === "column_numeric_optional" || p.kind === "columns_multi") return true;
+      return !!val;
+    }
+    if (p.kind === "text") return typeof val === "string" && val.trim().length > 0;
+    if (p.kind === "number" || p.kind === "int") return typeof val === "number" && !isNaN(val);
+    if (p.kind === "value_from_column" || p.kind === "enum")
+      return val !== undefined && val !== null && val !== "";
+    return true;
+  });
+
   useEffect(() => {
     if (!colStats.data) return;
 
@@ -61,15 +76,17 @@ export function OpForm({ op, stateId, onBack, onApply, isPending, error }: OpFor
   }, [colStats.data, columnParamName, op.id, op.params]);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <button
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col items-start gap-1">
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={onBack}
-          className="text-[11px] text-textmute hover:text-text transition-colors"
+          className="px-1 -ml-1 text-textdim hover:text-text"
         >
-          ← Back
-        </button>
-        <span className="text-[13px] font-semibold text-text">{op.label}</span>
+          <ChevronLeft size={14} /> Back
+        </Button>
+        <h3 className="text-[15px] font-bold text-text ml-1">{op.label}</h3>
       </div>
 
       {op.params.length === 0 ? (
@@ -90,15 +107,15 @@ export function OpForm({ op, stateId, onBack, onApply, isPending, error }: OpFor
       )}
       {error && <p className="text-[11px] text-red-600">{error}</p>}
 
-      <button
+      <Button
         onClick={() => onApply(values)}
-        disabled={isPending}
-        className="self-start px-4 py-1.5 rounded-md text-[12px] font-medium
-             bg-accent border border-accent text-white
-             hover:bg-indigo-700 transition-colors disabled:opacity-50"
+        disabled={!isValid || isPending}
+        isLoading={isPending}
+        variant="primary"
+        className="self-start"
       >
         {isPending ? "Applying cascade…" : "Apply"}
-      </button>
+      </Button>
     </div>
   );
 }

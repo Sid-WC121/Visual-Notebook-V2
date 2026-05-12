@@ -11,6 +11,7 @@ import { typeBadge } from "@/lib/format";
 import type { ColumnType, SchemaColumn } from "@/types/schema";
 import { useDraggable } from "@dnd-kit/core";
 import { X, ArrowDown } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 
 const ICON_BG: Record<ColumnType, string> = {
   numeric: "bg-indigo-50 text-indigo-700",
@@ -186,20 +187,16 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-1.5">
         {CHART_TYPES.map((c) => (
-          <button
+          <Button
             key={c.id}
             onClick={() => setChartTypeId(c.id)}
-            className={clsx(
-              "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full",
-              "text-[11px] font-medium transition-colors border",
-              chartTypeId === c.id
-                ? "bg-accent border-accent text-white"
-                : "bg-panel border-border text-text hover:bg-panel2 hover:border-border2",
-            )}
+            variant={chartTypeId === c.id ? "primary" : "secondary"}
+            size="sm"
+            className="rounded-full"
           >
-            <span>{c.icon}</span>
+            {c.icon}
             {c.label}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -256,18 +253,15 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
 
           {cascadeError && <p className="text-[11px] text-red-600">{cascadeError}</p>}
 
-          <button
+          <Button
             onClick={onGenerate}
-            disabled={!allFilled || isCascading}
-            className={clsx(
-              "self-start px-4 py-1.5 rounded-md text-[12px] font-medium transition-colors border",
-              allFilled
-                ? "bg-accent border-accent text-white hover:bg-indigo-700 hover:border-indigo-700"
-                : "bg-panel border-border text-textmute cursor-not-allowed",
-            )}
+            disabled={!allFilled}
+            isLoading={isCascading}
+            variant={allFilled ? "primary" : "secondary"}
+            className="self-start"
           >
             {isCascading ? "Generating…" : "Generate"}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -4,21 +4,36 @@ import type { OperationDef } from "@/types/operations";
 import type { TableCellData } from "@/types/notebook";
 import { useNotebookStore } from "@/store/notebook";
 import { OpForm } from "@/components/notebook/data/OpForm";
+import {
+  ArrowUpDown,
+  ChevronUp,
+  Trash2,
+  Type,
+  Filter,
+  ListFilter,
+  BetweenHorizontalEnd,
+  Search,
+  Ban,
+  CircleDot,
+  Eraser,
+  Package,
+  Table,
+} from "lucide-react";
 
-const DATA_OP_ICONS: Record<string, string> = {
-  filter_range: "⊂",
-  filter_equals: "=",
-  filter_in_values: "∈",
-  filter_text_contains: "∋",
-  filter_not_null: "≠∅",
-  filter_null: "=∅",
-  drop_rows_any_null: "✂∅",
-  keep_rows_any_null: "⊃∅",
-  group_by: "⊞",
-  sort_by: "↕",
-  keep_top_n: "⊤",
-  drop_column: "⌫",
-  rename_column: "✏",
+const DATA_OP_ICONS: Record<string, React.ReactNode> = {
+  sort_by: <ArrowUpDown size={14} />,
+  keep_top_n: <ChevronUp size={14} />,
+  drop_column: <Trash2 size={14} />,
+  rename_column: <Type size={14} />,
+  filter_range: <BetweenHorizontalEnd size={14} />,
+  filter_equals: <Filter size={14} />,
+  filter_in_values: <ListFilter size={14} />,
+  filter_text_contains: <Search size={14} />,
+  filter_not_null: <CircleDot size={14} />,
+  filter_null: <Ban size={14} />,
+  drop_rows_any_null: <Eraser size={14} />,
+  keep_rows_any_null: <Table size={14} />,
+  group_by: <Package size={14} />,
 };
 
 interface ManipulationPanelProps {
@@ -62,8 +77,8 @@ export function ManipulationPanel({ cell, cellIndex, onClose }: ManipulationPane
             onClick={() => setSelectedOp(op)}
             className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border bg-panel text-left text-[12px] text-text font-medium hover:bg-panel2 hover:border-border2 transition-colors"
           >
-            <span className="text-[14px] text-accent font-mono w-6 flex-shrink-0 whitespace-nowrap">
-              {DATA_OP_ICONS[op.id] ?? "◈"}
+            <span className="text-accent w-6 flex-shrink-0 flex justify-center">
+              {DATA_OP_ICONS[op.id] ?? <Package size={14} />}
             </span>
             {op.label}
           </button>

@@ -1,17 +1,19 @@
 import { ChartType } from "@/types/charts";
+import { BarChart3, BarChartHorizontal, ScatterChart, LineChart, Grid3X3, Map } from "lucide-react";
+import React from "react";
 
 export const CHART_TYPES: ChartType[] = [
   {
     id: "viz_histogram",
     label: "Histogram",
-    icon: "▥",
+    icon: React.createElement(BarChart3, { size: 14 }),
     slots: [{ name: "column", label: "Numeric column", accepts: "numeric" }],
     extras: [{ name: "bins", label: "Bins", default: 30, min: 2, max: 200 }],
   },
   {
     id: "viz_scatter",
     label: "Scatter",
-    icon: "⋯",
+    icon: React.createElement(ScatterChart, { size: 14 }),
     slots: [
       { name: "x", label: "X (numeric)", accepts: "numeric" },
       { name: "y", label: "Y (numeric)", accepts: "numeric" },
@@ -21,14 +23,14 @@ export const CHART_TYPES: ChartType[] = [
   {
     id: "viz_bar_topn",
     label: "Bar top-N",
-    icon: "▮",
+    icon: React.createElement(BarChartHorizontal, { size: 14 }),
     slots: [{ name: "column", label: "Categorical column", accepts: "categorical" }],
     extras: [{ name: "n", label: "N", default: 10, min: 3, max: 50 }],
   },
   {
     id: "viz_timeline",
     label: "Timeline",
-    icon: "↗",
+    icon: React.createElement(LineChart, { size: 14 }),
     slots: [
       { name: "x", label: "X (date/time)", accepts: "temporal" },
       { name: "y", label: "Y (numeric)", accepts: "numeric" },
@@ -38,7 +40,7 @@ export const CHART_TYPES: ChartType[] = [
   {
     id: "viz_heatmap",
     label: "Heatmap",
-    icon: "▦",
+    icon: React.createElement(Grid3X3, { size: 14 }),
     slots: [
       { name: "x", label: "X", accepts: "any" },
       { name: "y", label: "Y", accepts: "any" },
@@ -48,7 +50,7 @@ export const CHART_TYPES: ChartType[] = [
   {
     id: "viz_map",
     label: "Map",
-    icon: "◯",
+    icon: React.createElement(Map, { size: 14 }),
     slots: [
       { name: "lat", label: "Latitude", accepts: "numeric" },
       { name: "lon", label: "Longitude", accepts: "numeric" },

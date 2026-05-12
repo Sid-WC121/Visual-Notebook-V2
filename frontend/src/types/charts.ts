@@ -1,3 +1,5 @@
+import { ReactNode } from "react";
+
 export interface ChartSlot {
   name: string;
   label: string;
@@ -16,7 +18,7 @@ export interface ChartExtra {
 export interface ChartType {
   id: string;
   label: string;
-  icon: string;
+  icon: ReactNode;
   slots: ChartSlot[];
   extras: ChartExtra[];
 }
