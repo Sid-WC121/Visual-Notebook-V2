@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/utils/cn";
 import type { ButtonProps } from "@/types/ui";
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(

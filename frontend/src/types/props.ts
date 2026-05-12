@@ -17,13 +17,11 @@ export interface RecenterProps {
 }
 
 export interface EChartsWrapperProps {
-...
-export interface EChartsWrapperProps {
   spec: Record<string, unknown>;
   onEvents: Record<string, (params: unknown) => void>;
-  echartsRef: React.RefObject<ReactECharts | null>;
+  echartsRef: React.Ref<ReactECharts>;
 }
-...
+
 export interface CellWrapperProps {
   cell: CellData;
   index: number;
@@ -31,10 +29,11 @@ export interface CellWrapperProps {
 }
 
 export interface TableCellViewProps {
-...
+  cell: TableCellData;
   cellIndex: number;
   isRoot: boolean;
 }
+
 export interface ChartHeaderProps {
   chartTitle: string;
   lineage: string[];
@@ -45,7 +44,6 @@ export interface ChartHeaderProps {
 }
 
 export interface ChartCellViewProps {
-...
   cell: ChartCellData;
   cellIndex: number;
 }
@@ -60,6 +58,12 @@ export interface OpFormProps {
 }
 
 export interface ManipulationPanelProps {
+  cell: TableCellData;
+  cellIndex: number;
+  onClose: () => void;
+}
+
+export interface VisualizationPanelProps {
   cell: TableCellData;
   cellIndex: number;
   onClose: () => void;

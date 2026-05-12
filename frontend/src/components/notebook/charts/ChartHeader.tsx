@@ -44,7 +44,8 @@ export function ChartHeader({
         <SimpleTooltip content="Delete this cell and all cells below">
           <button
             onClick={onTruncate}
-            className="text-[11px] text-textmute hover:text-danger transition-colors px-1"          >
+            className="text-[11px] text-textmute hover:text-danger transition-colors px-1"
+          >
             ✕
           </button>
         </SimpleTooltip>

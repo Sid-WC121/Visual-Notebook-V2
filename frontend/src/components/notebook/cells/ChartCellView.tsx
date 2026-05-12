@@ -8,17 +8,14 @@ import { useChartFiltering } from "@/hooks/useChartFiltering";
 import { MapCanvas } from "@/components/notebook/charts/MapCanvas";
 import { ChartHeader } from "@/components/notebook/charts/ChartHeader";
 import { EChartsWrapper } from "@/components/notebook/charts/EChartsWrapper";
-import {
-  buildInteractiveSpec,
-  buildEventHandlers,
-} from "@/components/notebook/charts/lib/chartInteractivity";
+import { buildInteractiveSpec, buildEventHandlers } from "@/utils/charts";
 
 export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
   const echartsRef = useRef<ReactECharts>(null);
   const truncateFrom = useNotebookStore((s) => s.truncateFrom);
 
   const { filterHint, setFilterHint, timelineRange, setTimelineRange, applyFilter, filtering } =
-    useChartFiltering(cell.id, cellIndex, cell.opId, cell.spec);
+    useChartFiltering(cell.id, cellIndex, cell.opId);
 
   const spec = buildInteractiveSpec(cell.opId, cell.spec);
 
@@ -55,10 +52,21 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
             }
 
             if (sv === undefined || ev === undefined) return;
-            const toDate = (v: unknown) =>
-              typeof v === "number" ? new Date(v).toISOString().split("T")[0] : String(v);
-            const min = toDate(sv);
-            const max = toDate(ev);
+
+            const formatRangeValue = (v: unknown) => {
+              if (typeof v === "number") return new Date(v).toISOString().split("T")[0];
+              const s = String(v);
+              if (s.includes("T")) {
+                const [d, t] = s.split("T");
+                const timePart = t.split(".")[0];
+                const hm = timePart.split(":").slice(0, 2).join(":");
+                return hm === "00:00" ? d : `${d} ${hm}`;
+              }
+              return s;
+            };
+
+            const min = formatRangeValue(sv);
+            const max = formatRangeValue(ev);
             setFilterHint(`${xCol}: ${min} → ${max}`);
             setTimelineRange({ min, max, xCol });
           },
@@ -101,10 +109,12 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
         )}
       </div>
 
-      <div className="px-3.5 py-2 border-t border-border bg-panel2 flex items-center justify-between gap-3">
-        <FilterInstruction opId={cell.opId} />
+      <div className="px-3.5 py-2 border-t border-border bg-panel2 flex items-center justify-between gap-3 min-w-0">
+        <div className="truncate">
+          <FilterInstruction opId={cell.opId} />
+        </div>
         {cell.opId === "viz_timeline" && timelineRange && !filtering && (
-          <span className="text-[11px] text-textdim">
+          <span className="text-[11px] text-textdim whitespace-nowrap shrink-0">
             {timelineRange.min} → {timelineRange.max}
           </span>
         )}

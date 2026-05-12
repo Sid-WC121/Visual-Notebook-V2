@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { http } from "@/api";
 import { UploadResponse } from "@/types/session";
-import { K } from "@/hooks/keys";
+import { K } from "@/constants/keys";
 
 export function useUpload() {
   const qc = useQueryClient();

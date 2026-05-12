@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { http } from "@/api";
 import { OperationsCatalog } from "@/types/operations";
-import { K } from "@/hooks/keys";
+import { K } from "@/constants/keys";
 
 export function useOperations() {
   return useQuery({

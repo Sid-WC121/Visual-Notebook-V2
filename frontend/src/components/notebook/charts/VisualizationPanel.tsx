@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { useSchema } from "@/hooks/useSchema";
-import type { TableCellData } from "@/types/notebook";
 import { CHART_TYPES } from "@/constants/charts";
 import { useNotebookStore } from "@/store/notebook";
 import { useUIStore } from "@/store/ui";
@@ -122,9 +121,7 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
                     max={e.max}
                     step={e.step ?? 1}
                     onChange={(ev) => setExtra(e.name, Number(ev.target.value))}
-                    className="bg-panel text-text border border-border rounded
-                               text-[12px] px-2 py-1 w-20
-                               focus:outline-hidden focus:border-accent focus:shadow-glow"
+                    className="bg-panel text-text border border-border rounded text-[12px] px-2 py-1 w-20 focus:outline-hidden focus:border-accent focus:shadow-glow"
                   />
                 </div>
               ))}

@@ -50,11 +50,7 @@ export default function App() {
       </div>
       <DragOverlay dropAnimation={null}>
         {dragChip && (
-          <div
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border
-                          border-accent bg-panel shadow-card text-[12px] text-text font-mono
-                          opacity-90 pointer-events-none select-none"
-          >
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-accent bg-panel shadow-card text-[12px] text-text font-mono opacity-90 pointer-events-none select-none">
             <Badge variant="accent" className="font-bold border-none bg-transparent px-0">
               {dragChip.colType[0].toUpperCase()}
             </Badge>

@@ -16,11 +16,7 @@ export function ErrorToast() {
   if (!error) return null;
   return (
     <div className="mx-5 mt-3">
-      <div
-        className="flex items-center gap-3 px-4 py-2.5 rounded-md
-                   bg-danger/5 border border-danger/20 border-l-[3px] border-l-danger
-                   text-danger font-mono text-[12px]"
-      >
+      <div className="flex items-center gap-3 px-4 py-2.5 rounded-md bg-danger/5 border border-danger/20 border-l-[3px] border-l-danger text-danger font-mono text-[12px]">
         <AlertCircle size={16} className="text-danger shrink-0" />
         <span className="flex-1 min-w-0">
           <span className="font-semibold">Error:</span> {error}

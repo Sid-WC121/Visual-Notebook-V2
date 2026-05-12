@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { http } from "@/api";
 import { HistoryResponse } from "@/types/history";
-import { K } from "@/hooks/keys";
+import { K } from "@/constants/keys";
 
 export function useHistory(enabled: boolean) {
   return useQuery({

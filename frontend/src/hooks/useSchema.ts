@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { http } from "@/api";
 import { SchemaResponse } from "@/types/schema";
-import { K } from "@/hooks/keys";
+import { K } from "@/constants/keys";
 
 export function useSchema(stateId?: string) {
   return useQuery({
@@ -13,5 +13,6 @@ export function useSchema(stateId?: string) {
       });
       return data;
     },
+    placeholderData: (prev) => prev,
   });
 }

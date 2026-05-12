@@ -5,7 +5,7 @@ import type { HistoryResponse } from "@/types/history";
 
 export function useNotebookInitialization(
   session: SessionInfo | undefined,
-  history: HistoryResponse | undefined
+  history: HistoryResponse | undefined,
 ) {
   const cells = useNotebookStore((s) => s.cells);
   const initNotebook = useNotebookStore((s) => s.initNotebook);

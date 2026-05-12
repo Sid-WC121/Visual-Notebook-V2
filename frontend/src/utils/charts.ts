@@ -24,16 +24,16 @@ export function buildInteractiveSpec(opId: string, spec: Record<string, unknown>
         {
           type: "slider",
           xAxisIndex: 0,
-          bottom: 4,
-          height: 20,
+          bottom: 8,
+          height: 24,
           borderColor: "#e2e8f0",
           fillerColor: "rgba(79,70,229,0.1)",
           handleStyle: { color: "#4f46e5" },
           moveHandleStyle: { color: "#4f46e5" },
-          textStyle: { color: "#64748b", fontSize: 10 },
+          showDetail: false,
         },
       ],
-      grid: { ...((spec.grid as object) ?? {}), bottom: 60 },
+      grid: { ...((spec.grid as object) ?? {}), bottom: 85 },
     };
   }
   return spec;

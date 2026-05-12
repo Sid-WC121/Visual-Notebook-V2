@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { cn } from "@/utils/utils";
+import { cn } from "@/utils/cn";
 import type { MultiSelectProps } from "@/types/ui";
 
 export function MultiSelect({
@@ -61,8 +61,7 @@ export function MultiSelect({
             selected.map((val) => (
               <span
                 key={val}
-                className="inline-flex items-center gap-1 px-2 py-0.5 bg-accent50 border border-accent/20 
-                           rounded text-[11px] text-accent font-medium"
+                className="inline-flex items-center gap-1 px-2 py-0.5 bg-accent50 border border-accent/20 rounded text-[11px] text-accent font-medium"
               >
                 {val}
                 <button
@@ -78,10 +77,7 @@ export function MultiSelect({
         </div>
 
         {isOpen && (
-          <div
-            className="absolute z-50 w-full mt-1 bg-panel border border-border rounded-md shadow-pop 
-                        max-h-60 flex flex-col overflow-hidden"
-          >
+          <div className="absolute z-50 w-full mt-1 bg-panel border border-border rounded-md shadow-pop max-h-60 flex flex-col overflow-hidden">
             <div className="p-2 border-b border-border bg-panel2">
               <input
                 autoFocus
@@ -89,8 +85,7 @@ export function MultiSelect({
                 placeholder="Search..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full px-2 py-1.5 text-[12px] bg-panel border border-border rounded
-                           focus:outline-hidden focus:border-accent"
+                className="w-full px-2 py-1.5 text-[12px] bg-panel border border-border rounded focus:outline-hidden focus:border-accent"
                 onClick={(e) => e.stopPropagation()}
               />
             </div>

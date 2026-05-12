@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useOperations } from "@/hooks/useOperations";
 import type { OperationDef } from "@/types/operations";
-import type { TableCellData } from "@/types/notebook";
 import { useNotebookStore } from "@/store/notebook";
 import { OpForm } from "@/components/notebook/data/OpForm";
 import { DATA_OP_ICONS } from "@/constants/operations";

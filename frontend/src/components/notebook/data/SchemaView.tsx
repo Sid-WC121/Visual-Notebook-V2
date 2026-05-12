@@ -32,8 +32,7 @@ export function SchemaView({ payload }: { payload: Extract<ViewPayload, { kind: 
           {summary.map((s) => (
             <span
               key={s.kind}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full
-                         bg-panel2 border border-border text-[11px] text-textd"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-panel2 border border-border text-[11px] text-textd"
             >
               <span className={clsx("w-1.5 h-1.5 rounded-full", TYPE_DOT[s.kind])} />
               {counts[s.kind]} {s.label}
@@ -57,11 +56,7 @@ export function SchemaView({ payload }: { payload: Extract<ViewPayload, { kind: 
           >
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="font-mono text-[13px] text-text font-medium truncate">{c.name}</span>
-              <span
-                className="font-mono text-[10px] px-2 py-0.5 rounded
-                               bg-indigo-50 border border-indigo-100 text-indigo-700
-                               whitespace-nowrap shrink-0"
-              >
+              <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-indigo-50 border border-indigo-100 text-indigo-700 whitespace-nowrap shrink-0">
                 {c.dtype}
               </span>
             </div>

@@ -10,20 +10,14 @@ function Recenter({ center }: RecenterProps) {
 export function MapCanvas({ payload }: MapCanvasProps) {
   if (payload.error) {
     return (
-      <section
-        className="bg-panel border border-border rounded-lg m-2 p-12 text-center
-                          shadow-card text-textdim"
-      >
+      <section className="bg-panel border border-border rounded-lg m-2 p-12 text-center shadow-card text-textdim">
         {payload.error}
       </section>
     );
   }
   if (!payload.center || payload.points.length === 0) {
     return (
-      <section
-        className="bg-panel border border-border rounded-lg m-2 p-12 text-center
-                          shadow-card text-textmute"
-      >
+      <section className="bg-panel border border-border rounded-lg m-2 p-12 text-center shadow-card text-textmute">
         No coordinates to plot.
       </section>
     );
@@ -31,8 +25,7 @@ export function MapCanvas({ payload }: MapCanvasProps) {
 
   return (
     <section
-      className="bg-panel border border-border rounded-lg m-2
-                        shadow-card overflow-hidden"
+      className="bg-panel border border-border rounded-lg m-2 shadow-card overflow-hidden"
       style={{ height: 520 }}
     >
       <MapContainer

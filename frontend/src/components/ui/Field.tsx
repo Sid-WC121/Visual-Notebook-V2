@@ -1,5 +1,4 @@
 import type { ColumnType } from "@/types/schema";
-import type { ParamSpec } from "@/types/operations";
 import { MultiSelect } from "@/components/ui/MultiSelect";
 import { Label } from "@/components/ui/Label";
 import { INPUT_CLASSES } from "@/constants/ui";

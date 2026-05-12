@@ -39,15 +39,11 @@ export function Slot({ cellId, slot }: SlotProps) {
         )}
       </div>
       {filled ? (
-        <div
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded
-                        text-[12px] text-text font-mono bg-panel border border-border shadow-xs animate-in fade-in zoom-in duration-200"
-        >
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[12px] text-text font-mono bg-panel border border-border shadow-xs animate-in fade-in zoom-in duration-200">
           {filled.column}
           <button
             onClick={() => clearSlot(slot.name)}
-            className="inline-flex items-center justify-center w-4 h-4 ml-0.5
-                       rounded-full hover:bg-panel3 text-textmute hover:text-danger transition-colors"
+            className="inline-flex items-center justify-center w-4 h-4 ml-0.5 rounded-full hover:bg-panel3 text-textmute hover:text-danger transition-colors"
             aria-label="clear"
           >
             <X size={12} />

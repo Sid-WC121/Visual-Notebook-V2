@@ -3,16 +3,8 @@ import { useFileDrop } from "@/hooks/useFileDrop";
 import { Badge } from "@/components/ui/Badge";
 
 export function UploadPanel() {
-  const {
-    upload,
-    inputRef,
-    isDragging,
-    onSelect,
-    onDrop,
-    onDragEnter,
-    onDragOver,
-    onDragLeave,
-  } = useFileDrop();
+  const { upload, inputRef, isDragging, onSelect, onDrop, onDragEnter, onDragOver, onDragLeave } =
+    useFileDrop();
 
   return (
     <div className="mx-auto max-w-170 mt-20 px-6">
@@ -29,10 +21,7 @@ export function UploadPanel() {
         onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
-        <div
-          className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5
-                        bg-accent50 text-accent text-3xl border border-indigo-100"
-        >
+        <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5 bg-accent50 text-accent text-3xl border border-indigo-100">
           ⬆
         </div>
         <h2 className="text-xl font-semibold mb-2 text-text">

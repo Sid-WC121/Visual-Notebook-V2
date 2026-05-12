@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { useDraggable } from "@dnd-kit/core";
-import { typeBadge } from "@/lib/format";
+import { typeBadge } from "@/utils/format";
 import { TYPE_BADGE_BG } from "@/constants/ui";
 import type { InlineChipProps } from "@/types/ui";
 

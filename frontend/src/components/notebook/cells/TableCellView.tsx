@@ -41,10 +41,7 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
   return (
     <div className="flex flex-col">
       <div className="bg-panel border border-border rounded-lg shadow-card overflow-hidden">
-        <header
-          className="flex items-start justify-between gap-3 px-3.5 py-2.5
-                           bg-panel2 border-b border-border"
-        >
+        <header className="flex items-start justify-between gap-3 px-3.5 py-2.5 bg-panel2 border-b border-border">
           <div className="flex flex-col gap-1 min-w-0">
             <div className="flex items-center gap-2">
               <Label variant="mute" size="sm" tracking="wider" className="shrink-0">
@@ -114,10 +111,7 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
         </div>
 
         {panel !== "none" && (
-          <div
-            className="bg-panel border border-border rounded-lg p-4 shadow-card
-                          border-l-4 border-l-accent"
-          >
+          <div className="bg-panel border border-border rounded-lg p-4 shadow-card border-l-4 border-l-accent">
             <div className="flex items-center justify-between mb-3">
               <Label variant="accent" size="sm" tracking="wide">
                 {panel === "manipulation" ? "Data Manipulation" : "Visualization"}

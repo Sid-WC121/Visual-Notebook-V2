@@ -5,14 +5,15 @@ import type { CellData, CellMeta, ChartCellData, OpStep, TableCellData } from "@
 
 interface CascadeOptions {
   meta?: CellMeta;
+  overwriteIndex?: number;
+  preservedId?: string;
 }
 
 interface NotebookState {
   cells: CellData[];
-
   isCascading: boolean;
-
   cascadeError: string | null;
+  lastAction: "append" | "update" | null;
 
   initNotebook: (root: TableCellData) => void;
   truncateFrom: (index: number) => void;
@@ -38,10 +39,12 @@ export const useNotebookStore = create<NotebookState>()(
       cells: [],
       isCascading: false,
       cascadeError: null,
+      lastAction: null,
 
-      initNotebook: (root) => set({ cells: [root], isCascading: false, cascadeError: null }),
+      initNotebook: (root) =>
+        set({ cells: [root], isCascading: false, cascadeError: null, lastAction: null }),
 
-      truncateFrom: (index) => set((s) => ({ cells: s.cells.slice(0, index) })),
+      truncateFrom: (index) => set((s) => ({ cells: s.cells.slice(0, index), lastAction: null })),
 
       applyChainAndCascade: async (parentIndex, ops, options) => {
         if (ops.length === 0) return;
@@ -69,7 +72,7 @@ export const useNotebookStore = create<NotebookState>()(
           }
 
           const inserted: TableCellData = {
-            id: crypto.randomUUID(),
+            id: options?.preservedId || crypto.randomUUID(),
             type: "table",
             stateId: curState,
             description: lastDesc || ops[ops.length - 1].op_id,
@@ -79,12 +82,14 @@ export const useNotebookStore = create<NotebookState>()(
             meta: options?.meta,
           };
 
+          const sliceAt =
+            options?.overwriteIndex !== undefined ? options.overwriteIndex + 1 : parentIndex + 1;
           const newCells: CellData[] = [...cells.slice(0, parentIndex + 1), inserted];
 
           let prevTableStateId = inserted.stateId;
           let prevTableLineage = inserted.lineage;
 
-          for (let i = parentIndex + 1; i < cells.length; i++) {
+          for (let i = sliceAt; i < cells.length; i++) {
             const old = cells[i];
 
             if (old.type === "table") {
@@ -135,23 +140,27 @@ export const useNotebookStore = create<NotebookState>()(
             }
           }
 
-          set({ cells: newCells, isCascading: false });
+          set({
+            cells: newCells,
+            isCascading: false,
+            lastAction: get().lastAction === "update" ? "update" : "append",
+          });
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
-          set({ isCascading: false, cascadeError: msg });
+          set({ isCascading: false, cascadeError: msg, lastAction: null });
         }
       },
 
       applyChainAfterChart: async (chartIndex, chartId, ops) => {
         const cells = get().cells;
         const next = cells[chartIndex + 1];
-        if (next && next.type === "table" && next.meta?.fromChartId === chartId) {
-          set({
-            cells: [...cells.slice(0, chartIndex + 1), ...cells.slice(chartIndex + 2)],
-          });
-        }
+        const isUpdate = next?.type === "table" && next.meta?.fromChartId === chartId;
+
+        set({ lastAction: "update" });
         await get().applyChainAndCascade(chartIndex, ops, {
           meta: { fromChartId: chartId },
+          overwriteIndex: isUpdate ? chartIndex + 1 : undefined,
+          preservedId: isUpdate ? next.id : undefined,
         });
       },
 
@@ -160,7 +169,7 @@ export const useNotebookStore = create<NotebookState>()(
         const parent = cells[parentIndex];
         if (!parent || parent.type !== "table") return;
 
-        set({ isCascading: true, cascadeError: null });
+        set({ isCascading: true, cascadeError: null, lastAction: null });
         try {
           const r = await executeFromState(opId, params, parent.stateId);
           if (r.kind !== "viz" || !r.spec) {
@@ -182,10 +191,11 @@ export const useNotebookStore = create<NotebookState>()(
           set((s) => ({
             cells: [...s.cells.slice(0, parentIndex + 1), cell, ...s.cells.slice(parentIndex + 1)],
             isCascading: false,
+            lastAction: "append",
           }));
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
-          set({ isCascading: false, cascadeError: msg });
+          set({ isCascading: false, cascadeError: msg, lastAction: null });
         }
       },
     }),

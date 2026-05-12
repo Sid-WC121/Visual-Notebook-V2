@@ -20,10 +20,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
 
   if (!preview) {
     return (
-      <section
-        className="bg-panel border border-border rounded-lg m-2 p-12 text-center
-                          shadow-card text-textmute"
-      >
+      <section className="bg-panel p-12 text-center text-textmute border-t border-border">
         Loading preview…
       </section>
     );
@@ -39,11 +36,8 @@ export function TablePreview({ stateId }: TablePreviewProps) {
   const lastPageOffset = Math.max(0, Math.floor((total - 1) / PAGE_SIZE) * PAGE_SIZE);
 
   return (
-    <section className="bg-panel border border-border rounded-lg shadow-card overflow-hidden">
-      <header
-        className="flex items-center justify-between gap-3 px-3.5 py-2.5
-                         bg-panel2 border-b border-border flex-wrap"
-      >
+    <section className="bg-panel overflow-hidden">
+      <header className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-panel2 border-t border-b border-border flex-wrap">
         <Label variant="mute" tracking="wider" size="sm">
           Preview
         </Label>
@@ -121,9 +115,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                 return (
                   <th
                     key={name}
-                    className="text-left px-3 py-2 bg-panel2 border-b border-border
-                               text-[11px] uppercase tracking-[0.6px] font-semibold
-                               text-textd whitespace-nowrap font-sans"
+                    className="text-left px-3 py-2 bg-panel2 border-b border-border text-[11px] uppercase tracking-[0.6px] font-semibold text-textd whitespace-nowrap font-sans"
                   >
                     <span className="inline-flex items-center gap-1.5">
                       <span
@@ -158,8 +150,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                     return (
                       <td
                         key={ci}
-                        className="px-3 py-1.5 border-b border-border
-                                     text-textmute italic max-w-65 truncate"
+                        className="px-3 py-1.5 border-b border-border text-textmute italic max-w-65 truncate"
                       >
                         null
                       </td>
@@ -169,8 +160,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                     return (
                       <td
                         key={ci}
-                        className="px-3 py-1.5 border-b border-border
-                                     text-text text-right max-w-65 truncate"
+                        className="px-3 py-1.5 border-b border-border text-text text-right max-w-65 truncate"
                       >
                         {formatCellValue(cell)}
                       </td>
@@ -193,8 +183,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                   return (
                     <td
                       key={ci}
-                      className="px-3 py-1.5 border-b border-border
-                                   text-text max-w-65 truncate"
+                      className="px-3 py-1.5 border-b border-border text-text max-w-65 truncate"
                     >
                       {formatCellValue(cell)}
                     </td>
