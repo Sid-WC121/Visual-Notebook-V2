@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { http } from "@/api/client";
+import { http } from "@/api";
 
 export function useReset() {
   const qc = useQueryClient();

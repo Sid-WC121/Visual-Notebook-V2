@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { http } from "@/api/client";
+import { http } from "@/api";
 import { OperationsCatalog } from "@/types/operations";
 import { K } from "@/hooks/keys";
 
