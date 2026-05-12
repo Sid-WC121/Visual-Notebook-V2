@@ -2,29 +2,40 @@ import { useEffect } from "react";
 import { useSchema } from "@/hooks/useSchema";
 import { CHART_TYPES } from "@/constants/charts";
 import { useNotebookStore } from "@/store/notebook";
-import { useUIStore } from "@/store/ui";
+import { useVizStore } from "@/store/viz";
 import type { ColumnType, SchemaColumn } from "@/types/schema";
 import { Button } from "@/components/ui/Button";
 import { InlineChip } from "@/components/ui/InlineChip";
 import { Slot } from "@/components/ui/Slot";
 import { Label } from "@/components/ui/Label";
-import type { VisualizationPanelProps } from "@/types/props";
 
-export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPanelProps) {
-  const chartTypeId = useUIStore((s) => s.chartTypeId);
-  const setChartTypeId = useUIStore((s) => s.setChartTypeId);
-  const slots = useUIStore((s) => s.slots);
-  const extras = useUIStore((s) => s.extras);
-  const setExtra = useUIStore((s) => s.setExtra);
-  const setExtras = useUIStore((s) => s.setExtras);
-  const vizCellId = useUIStore((s) => s.vizCellId);
+export interface VisualizationPanelProps {
+  cellId: string;
+  stateId: string;
+  cellIndex: number;
+  onClose: () => void;
+}
+
+export function VisualizationPanel({
+  cellId,
+  stateId,
+  cellIndex,
+  onClose,
+}: VisualizationPanelProps) {
+  const chartTypeId = useVizStore((s) => s.chartTypeId);
+  const setChartTypeId = useVizStore((s) => s.setChartTypeId);
+  const slots = useVizStore((s) => s.slots);
+  const extras = useVizStore((s) => s.extras);
+  const setExtra = useVizStore((s) => s.setExtra);
+  const setExtras = useVizStore((s) => s.setExtras);
+  const vizCellId = useVizStore((s) => s.vizCellId);
 
   const appendChartCell = useNotebookStore((s) => s.appendChartCell);
   const isCascading = useNotebookStore((s) => s.isCascading);
   const cascadeError = useNotebookStore((s) => s.cascadeError);
-  const { data: schema } = useSchema(cell.stateId);
+  const { data: schema } = useSchema(stateId);
 
-  const setSlot = useUIStore((s) => s.setSlot);
+  const setSlot = useVizStore((s) => s.setSlot);
   const active = CHART_TYPES.find((c) => c.id === chartTypeId) ?? CHART_TYPES[0];
 
   useEffect(() => {
@@ -34,7 +45,7 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
     setExtras(next);
   }, [chartTypeId, active.extras, setExtras]);
 
-  const mySlots = vizCellId === cell.id ? slots : {};
+  const mySlots = vizCellId === cellId ? slots : {};
   const allFilled = active.slots.every((s) => mySlots[s.name]);
 
   const onGenerate = async () => {
@@ -94,7 +105,7 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
                 <InlineChip
                   key={col.name}
                   column={col}
-                  cellId={cell.id}
+                  cellId={cellId}
                   onAssign={makeAssignHandler(col)}
                 />
               ));
@@ -105,7 +116,7 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
         <div className="flex-1 flex flex-col gap-2">
           <div className="flex flex-wrap gap-2">
             {active.slots.map((s) => (
-              <Slot key={s.name} cellId={cell.id} slot={s} />
+              <Slot key={s.name} cellId={cellId} slot={s} />
             ))}
           </div>
 

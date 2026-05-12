@@ -1,13 +1,14 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { branchOp, executeFromState } from "@/api";
-import type { CellData, CellMeta, ChartCellData, OpStep, TableCellData } from "@/types/notebook";
-
-interface CascadeOptions {
-  meta?: CellMeta;
-  overwriteIndex?: number;
-  preservedId?: string;
-}
+import { executeFromState } from "@/api";
+import { applyChainAndCascade, type CascadeOptions } from "@/services/cascade";
+import type {
+  CellData,
+  ChartCellData,
+  OpStep,
+  TableCellData,
+  TimelineRange,
+} from "@/types/notebook";
 
 interface NotebookState {
   cells: CellData[];
@@ -16,6 +17,7 @@ interface NotebookState {
   lastAction: "append" | "update" | null;
 
   initNotebook: (root: TableCellData) => void;
+  restoreNotebook: (cells: CellData[]) => void;
   truncateFrom: (index: number) => void;
 
   applyChainAndCascade: (
@@ -31,6 +33,7 @@ interface NotebookState {
     opId: string,
     params: Record<string, unknown>,
   ) => Promise<void>;
+  setChartTimelineRange: (cellId: string, range: TimelineRange | null) => void;
 }
 
 export const useNotebookStore = create<NotebookState>()(
@@ -44,102 +47,17 @@ export const useNotebookStore = create<NotebookState>()(
       initNotebook: (root) =>
         set({ cells: [root], isCascading: false, cascadeError: null, lastAction: null }),
 
+      restoreNotebook: (cells) =>
+        set({ cells, isCascading: false, cascadeError: null, lastAction: null }),
+
       truncateFrom: (index) => set((s) => ({ cells: s.cells.slice(0, index), lastAction: null })),
 
       applyChainAndCascade: async (parentIndex, ops, options) => {
         if (ops.length === 0) return;
-        const cells = get().cells;
-        const parent = cells[parentIndex];
-        if (!parent) return;
-
-        const parentStateId = parent.type === "table" ? parent.stateId : parent.sourceStateId;
-        const parentLineage = parent.lineage;
-
         set({ isCascading: true, cascadeError: null });
 
         try {
-          let curState = parentStateId;
-          let lastDesc = "";
-          let lastCount = 0;
-          for (const step of ops) {
-            const r = await branchOp(curState, step.op_id, step.params);
-            if (r.kind !== "data" || !r.state_id) {
-              throw new Error("Backend did not return a new state.");
-            }
-            curState = r.state_id;
-            lastDesc = r.description ?? lastDesc;
-            lastCount = r.count ?? lastCount;
-          }
-
-          const inserted: TableCellData = {
-            id: options?.preservedId || crypto.randomUUID(),
-            type: "table",
-            stateId: curState,
-            description: lastDesc || ops[ops.length - 1].op_id,
-            rowCount: lastCount,
-            lineage: [...parentLineage, lastDesc || ops[ops.length - 1].op_id],
-            opChain: ops,
-            meta: options?.meta,
-          };
-
-          const sliceAt =
-            options?.overwriteIndex !== undefined ? options.overwriteIndex + 1 : parentIndex + 1;
-          const newCells: CellData[] = [...cells.slice(0, parentIndex + 1), inserted];
-
-          let prevTableStateId = inserted.stateId;
-          let prevTableLineage = inserted.lineage;
-
-          for (let i = sliceAt; i < cells.length; i++) {
-            const old = cells[i];
-
-            if (old.type === "table") {
-              if (!old.opChain || old.opChain.length === 0) break;
-              let stateId = prevTableStateId;
-              let desc = "";
-              let count = 0;
-              for (const step of old.opChain) {
-                const r = await branchOp(stateId, step.op_id, step.params);
-                if (r.kind !== "data" || !r.state_id) {
-                  throw new Error(`Could not rebase '${step.op_id}'.`);
-                }
-                stateId = r.state_id;
-                desc = r.description ?? desc;
-                count = r.count ?? count;
-              }
-              const updated: TableCellData = {
-                id: old.id,
-                type: "table",
-                stateId,
-                description: desc || old.description,
-                rowCount: count,
-                lineage: [...prevTableLineage, desc || old.description],
-                opChain: old.opChain,
-                meta: old.meta,
-              };
-              newCells.push(updated);
-              prevTableStateId = updated.stateId;
-              prevTableLineage = updated.lineage;
-            } else {
-              if (!old.opId || !old.opParams) break;
-              const r = await executeFromState(old.opId, old.opParams, prevTableStateId);
-              if (r.kind !== "viz" || !r.spec) {
-                throw new Error(`Could not re-render chart '${old.opId}'.`);
-              }
-
-              const ownStep = old.lineage[old.lineage.length - 1] ?? "";
-              const updated: ChartCellData = {
-                id: old.id,
-                type: "chart",
-                opId: old.opId,
-                opParams: old.opParams,
-                spec: r.spec,
-                sourceStateId: prevTableStateId,
-                lineage: [...prevTableLineage, ownStep],
-              };
-              newCells.push(updated);
-            }
-          }
-
+          const newCells = await applyChainAndCascade(get().cells, parentIndex, ops, options);
           set({
             cells: newCells,
             isCascading: false,
@@ -167,25 +85,31 @@ export const useNotebookStore = create<NotebookState>()(
       appendChartCell: async (parentIndex, opId, params) => {
         const cells = get().cells;
         const parent = cells[parentIndex];
-        if (!parent || parent.type !== "table") return;
+        if (!parent) return;
+
+        const stateId = parent.type === "table" ? parent.stateId : parent.sourceStateId;
+        if (!stateId) return;
 
         set({ isCascading: true, cascadeError: null, lastAction: null });
         try {
-          const r = await executeFromState(opId, params, parent.stateId);
+          const r = await executeFromState(opId, params, stateId);
           if (r.kind !== "viz" || !r.spec) {
             throw new Error("Backend did not return a chart spec.");
           }
           const stepDesc = `${opId.replace(/^viz_/, "")}: ${
             Object.values(params).filter(Boolean).join(", ") || "—"
           }`;
+
+          const baseLineage =
+            parent.type === "table" ? parent.lineage : parent.lineage.slice(0, -1);
           const cell: ChartCellData = {
             id: crypto.randomUUID(),
             type: "chart",
             opId,
             opParams: params,
             spec: r.spec,
-            sourceStateId: parent.stateId,
-            lineage: [...parent.lineage, stepDesc],
+            sourceStateId: stateId,
+            lineage: [...baseLineage, stepDesc],
           };
 
           set((s) => ({
@@ -198,6 +122,13 @@ export const useNotebookStore = create<NotebookState>()(
           set({ isCascading: false, cascadeError: msg, lastAction: null });
         }
       },
+
+      setChartTimelineRange: (cellId, range) =>
+        set((s) => ({
+          cells: s.cells.map((cell) =>
+            cell.type === "chart" && cell.id === cellId ? { ...cell, timelineRange: range } : cell,
+          ),
+        })),
     }),
     {
       name: "va-notebook",

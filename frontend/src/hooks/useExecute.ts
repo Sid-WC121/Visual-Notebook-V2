@@ -1,29 +1,16 @@
 import { useMutation } from "@tanstack/react-query";
-import { http } from "@/api";
-import { ExecuteResponse } from "@/types/execution";
+import { branchOp, executeFromState } from "@/api";
 
 export function useExecuteFrom() {
   return useMutation({
-    mutationFn: async (req: {
-      op_id: string;
-      params: Record<string, unknown>;
-      from_state_id?: string;
-    }): Promise<ExecuteResponse> => {
-      const { data } = await http.post<ExecuteResponse>("/execute", req);
-      return data;
-    },
+    mutationFn: (req: { op_id: string; params: Record<string, unknown>; from_state_id: string }) =>
+      executeFromState(req.op_id, req.params, req.from_state_id),
   });
 }
 
 export function useBranchFrom() {
   return useMutation({
-    mutationFn: async (req: {
-      state_id: string;
-      op_id: string;
-      params: Record<string, unknown>;
-    }): Promise<ExecuteResponse> => {
-      const { data } = await http.post<ExecuteResponse>("/branch", req);
-      return data;
-    },
+    mutationFn: (req: { state_id: string; op_id: string; params: Record<string, unknown> }) =>
+      branchOp(req.state_id, req.op_id, req.params),
   });
 }

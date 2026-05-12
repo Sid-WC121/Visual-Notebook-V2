@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from "react";
-import { useUpload } from "@/hooks/useUpload";
+import { useGenericUpload } from "@/hooks/useNotebookIO";
 
 export function useFileDrop() {
-  const upload = useUpload();
+  const upload = useGenericUpload();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
 

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import type { DragStartEvent, DragEndEvent } from "@dnd-kit/core";
-import { useUIStore } from "@/store/ui";
+import { useVizStore } from "@/store/viz";
+import { useErrorStore } from "@/store/error";
 
 export function useDragAndDrop() {
-  const setSlot = useUIStore((s) => s.setSlot);
-  const setError = useUIStore((s) => s.setError);
-  const vizCellId = useUIStore((s) => s.vizCellId);
+  const setSlot = useVizStore((s) => s.setSlot);
+  const setError = useErrorStore((s) => s.setError);
+  const vizCellId = useVizStore((s) => s.vizCellId);
   const [dragChip, setDragChip] = useState<{ column: string; colType: string } | null>(null);
 
   const onDragStart = (e: DragStartEvent) => {
@@ -28,7 +29,7 @@ export function useDragAndDrop() {
 
     if (target.accepts !== "any" && dragged.type !== target.accepts) {
       setError(
-        `Tipo incompatibile: ${dragged.column} è ${dragged.type}, lo slot vuole ${target.accepts}.`,
+        `Incompatible type: ${dragged.column} is ${dragged.type}, but this slot expects ${target.accepts}.`,
       );
       return;
     }

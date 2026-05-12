@@ -16,9 +16,6 @@ app = FastAPI(
     description="No-code data exploration backend (Polars + History tree).",
 )
 
-# In dev, the Vite frontend lives on a different port. CORS-allow it.
-# In prod you'd serve the built frontend from FastAPI directly and this
-# wouldn't be needed.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -27,7 +24,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(router)
+app.include_router(router, prefix="/api")
 
 
 @app.get("/")

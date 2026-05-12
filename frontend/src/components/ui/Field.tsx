@@ -1,10 +1,19 @@
-import type { ColumnType } from "@/types/schema";
 import { MultiSelect } from "@/components/ui/MultiSelect";
 import { Label } from "@/components/ui/Label";
 import { INPUT_CLASSES } from "@/constants/ui";
-import type { FieldProps } from "@/types/props";
+import type { ParamSpec } from "@/types/operations";
+import type { ColumnType } from "@/types/schema";
 
-export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
+export interface FieldProps {
+  spec: ParamSpec;
+  value: unknown;
+  onChange: (v: unknown) => void;
+  schema: { name: string; type: ColumnType }[];
+  colStats?: { distinct_values?: unknown[] | null } | null;
+  parentType?: ColumnType;
+}
+
+export function Field({ spec, value, onChange, schema, colStats, parentType }: FieldProps) {
   const label = <Label size="sm">{spec.label}</Label>;
 
   if (
@@ -19,6 +28,7 @@ export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
       if (spec.kind === "column") return true;
       if (spec.kind === "column_numeric" || spec.kind === "column_numeric_optional")
         return t === "numeric";
+      if (spec.kind === "column_rangeable") return t === "numeric" || t === "temporal";
       if (spec.kind === "column_categorical") return t === "categorical" || t === "boolean";
       if (spec.kind === "column_temporal") return t === "temporal";
       return true;
@@ -126,6 +136,20 @@ export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
   }
 
   if (spec.kind === "number" || spec.kind === "int") {
+    if (parentType === "temporal") {
+      return (
+        <div className="flex flex-col gap-1.5">
+          {label}
+          <input
+            type="datetime-local"
+            value={typeof value === "string" ? value.slice(0, 16) : ""}
+            onChange={(e) => onChange(e.target.value)}
+            className={`${INPUT_CLASSES} text-text`}
+          />
+        </div>
+      );
+    }
+
     return (
       <div className="flex flex-col gap-1.5">
         {label}

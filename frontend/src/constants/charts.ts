@@ -63,6 +63,6 @@ export const FILTER_HINTS: Record<string, string> = {
   viz_histogram: "Click on a bar to filter by that bin.",
   viz_bar_topn: "Click on a bar to filter by that category.",
   viz_scatter: "Use the rectangle or lasso tool (top right toolbox) to select points and filter.",
-  viz_timeline: "Use the slider to select a range, then click Apply.",
+  viz_timeline: "Use the slider to select a range.",
   viz_heatmap: "Click on a cell to filter by that combination of values.",
 };

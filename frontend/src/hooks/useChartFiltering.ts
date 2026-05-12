@@ -1,18 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNotebookStore } from "@/store/notebook";
 import type { FilterOp } from "@/types/charts";
+import type { TimelineRange } from "@/types/notebook";
 
-export function useChartFiltering(cellId: string, cellIndex: number, opId: string) {
+function rangeKey(range: TimelineRange | null) {
+  return range ? `${range.xCol}:${range.min}:${range.max}` : "";
+}
+
+export function useChartFiltering(
+  cellId: string,
+  cellIndex: number,
+  opId: string,
+  initialTimelineRange?: TimelineRange | null,
+) {
   const applyChainAfterChart = useNotebookStore((s) => s.applyChainAfterChart);
   const isCascading = useNotebookStore((s) => s.isCascading);
   const [filterHint, setFilterHint] = useState<string | null>(null);
-  const [timelineRange, setTimelineRange] = useState<{
-    min: string;
-    max: string;
-    xCol: string;
-  } | null>(null);
+  const [timelineRange, setTimelineRange] = useState<TimelineRange | null>(
+    initialTimelineRange ?? null,
+  );
   const [isApplying, setIsApplying] = useState(false);
-  const lastAppliedRange = useRef<string>("");
+  const lastAppliedRange = useRef<string>(rangeKey(initialTimelineRange ?? null));
 
   const applyFilter = useCallback(
     async (ops: FilterOp[]) => {
@@ -31,12 +39,12 @@ export function useChartFiltering(cellId: string, cellIndex: number, opId: strin
   useEffect(() => {
     if (opId !== "viz_timeline" || !timelineRange || isCascading || isApplying) return;
 
-    const rangeKey = `${timelineRange.xCol}:${timelineRange.min}:${timelineRange.max}`;
-    if (rangeKey === lastAppliedRange.current) return;
+    const currentRangeKey = rangeKey(timelineRange);
+    if (currentRangeKey === lastAppliedRange.current) return;
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      lastAppliedRange.current = rangeKey;
+      lastAppliedRange.current = currentRangeKey;
       applyFilter([
         {
           op_id: "filter_range",

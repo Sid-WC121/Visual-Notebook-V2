@@ -3,12 +3,16 @@ import { useState } from "react";
 import { usePreview } from "@/hooks/usePreview";
 import { useSchema } from "@/hooks/useSchema";
 import type { ColumnType } from "@/types/schema";
-import { formatCellValue, typeBadge } from "@/utils/format";
-import { TYPE_BADGE_BG } from "@/constants/ui";
+import { formatCellValue } from "@/utils/format";
+import { TYPE_BADGE_BG, TYPE_ICONS } from "@/constants/ui";
+import { ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Label } from "@/components/ui/Label";
 import { SimpleTooltip } from "@/components/ui/Tooltip";
-import type { TablePreviewProps } from "@/types/props";
+
+export interface TablePreviewProps {
+  stateId: string;
+}
 
 const PAGE_SIZE = 50;
 
@@ -61,7 +65,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                 disabled={!hasPrev}
                 aria-label="First"
               >
-                «
+                <ChevronsLeft size={14} />
               </Button>
             </SimpleTooltip>
             <SimpleTooltip content="Previous page">
@@ -72,7 +76,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                 disabled={!hasPrev}
                 aria-label="Previous"
               >
-                ‹
+                <ChevronLeft size={14} />
               </Button>
             </SimpleTooltip>
             <SimpleTooltip content="Next page">
@@ -83,7 +87,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                 disabled={!hasNext}
                 aria-label="Next"
               >
-                ›
+                <ChevronRight size={14} />
               </Button>
             </SimpleTooltip>
             <SimpleTooltip content="Last page">
@@ -94,7 +98,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                 disabled={!hasNext}
                 aria-label="Last"
               >
-                »
+                <ChevronsRight size={14} />
               </Button>
             </SimpleTooltip>
           </div>
@@ -112,6 +116,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
             <tr>
               {preview.columns.map((name) => {
                 const t = (typeByCol.get(name) ?? "other") as ColumnType;
+                const Icon = TYPE_ICONS[t] || TYPE_ICONS.other;
                 return (
                   <th
                     key={name}
@@ -121,11 +126,11 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                       <span
                         className={clsx(
                           "inline-flex items-center justify-center w-4.5 h-4.5",
-                          "rounded-sm text-[10px] font-bold",
+                          "rounded-sm shrink-0",
                           TYPE_BADGE_BG[t],
                         )}
                       >
-                        {typeBadge(t)}
+                        <Icon size={10} strokeWidth={3} />
                       </span>
                       {name}
                     </span>

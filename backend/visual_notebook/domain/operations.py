@@ -32,20 +32,18 @@ class ParamSpec:
     label: str
     options: list[str] | None = None
     default: Any = None
-    depends_on: str | None = None  # name of another param this widget depends on
+    depends_on: str | None = None
 
 
 @dataclass(frozen=True)
 class Operation:
     id: str
     label: str
-    menu: str  # Data | Filter | Group | Visualize | View
-    kind: str  # data | viz | view
+    menu: str
+    kind: str
     params: list[ParamSpec]
     apply: Callable[..., Any]
 
-
-# ── data ────────────────────────────────────────────────────────────────
 
 def _sort_by(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     return lf.sort(p["column"], descending=(p["order"] == "desc"))
@@ -78,16 +76,12 @@ def _rename_column(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     return lf.rename({col: new_name})
 
 
-# ── filter ──────────────────────────────────────────────────────────────
-
 def _filter_range(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     col = p["column"]
     min_val: Any = p["min"]
     max_val: Any = p["max"]
 
     dtype = lf.collect_schema().get(col)
-    # Temporal: accept ISO date or datetime strings (`2024-01-15` or
-    # `2024-01-15T12:00:00`) and coerce to the matching Python type.
     if dtype is not None and dtype.is_temporal() and isinstance(min_val, str):
         for parse in (datetime.date.fromisoformat, datetime.datetime.fromisoformat):
             try:
@@ -97,13 +91,11 @@ def _filter_range(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
             except (ValueError, TypeError):
                 continue
 
-    # Be forgiving: if the user (or auto-fill) puts max < min, swap them
-    # rather than silently returning zero rows.
     try:
         if min_val is not None and max_val is not None and min_val > max_val:
             min_val, max_val = max_val, min_val
     except TypeError:
-        pass  # mismatched types — let polars raise downstream
+        pass
 
     return lf.filter((pl.col(col) >= min_val) & (pl.col(col) <= max_val))
 
@@ -122,9 +114,7 @@ def _filter_in_values(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
 def _filter_text_contains(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     text = p.get("text") or ""
     if not text:
-        return lf  # no-op rather than match-everything
-    # `literal=True` so users can type substrings with regex metachars
-    # (`.`, `(`, `*`) without surprises.
+        return lf
     return lf.filter(
         pl.col(p["column"]).cast(pl.Utf8).str.contains(text, literal=True)
     )
@@ -166,8 +156,6 @@ def _keep_rows_any_null(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     return lf.filter(pl.any_horizontal([pl.col(c).is_null() for c in cols]))
 
 
-# ── group ──────────────────────────────────────────────────────────────
-
 def _group_by(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     by = p["by"]
     target = (p.get("target") or "").strip() or None
@@ -177,7 +165,6 @@ def _group_by(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     if by not in schema:
         raise ValueError(f"Group-by column not found: {by!r}")
 
-    # `count` is independent of any target — alias it cleanly.
     if agg == "count":
         return lf.group_by(by).agg(pl.len().alias("count")).sort(by)
 
@@ -185,7 +172,6 @@ def _group_by(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
         raise ValueError(f"Aggregation '{agg}' requires a target column.")
     if target not in schema:
         raise ValueError(f"Target column not found: {target!r}")
-    # sum/mean/min/max only make sense on numeric (or temporal min/max).
     target_dtype = schema[target]
     if agg in ("sum", "mean") and not target_dtype.is_numeric():
         raise ValueError(
@@ -208,8 +194,6 @@ def _group_by(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
           .sort(by)
     )
 
-
-# ── view ────────────────────────────────────────────────────────────────
 
 def _view_schema(lf: pl.LazyFrame, p: dict) -> dict:
     """Schema as a structured payload — frontend renders it."""
@@ -259,10 +243,7 @@ def _stringify(v: Any) -> str:
     return str(v)
 
 
-# ── registry ────────────────────────────────────────────────────────────
-
 OPERATIONS: list[Operation] = [
-    # Data
     Operation("sort_by", "Sort by column", "Data", "data", [
         ParamSpec("column", "column", "Column"),
         ParamSpec("order", "enum", "Order", options=["asc", "desc"]),
@@ -278,9 +259,8 @@ OPERATIONS: list[Operation] = [
         ParamSpec("new_name", "text", "New name"),
     ], _rename_column),
 
-    # Filter
     Operation("filter_range", "Filter by range", "Filter", "data", [
-        ParamSpec("column", "column_numeric", "Column"),
+        ParamSpec("column", "column_rangeable", "Column"),
         ParamSpec("min", "number", "Min", default=0, depends_on="column"),
         ParamSpec("max", "number", "Max", default=100, depends_on="column"),
     ], _filter_range),
@@ -315,7 +295,6 @@ OPERATIONS: list[Operation] = [
         ),
     ], _keep_rows_any_null),
 
-    # Group
     Operation("group_by", "Group by + aggregate", "Group", "data", [
         ParamSpec("by", "column", "Group by"),
         ParamSpec("target", "column", "Target column"),
@@ -323,7 +302,6 @@ OPERATIONS: list[Operation] = [
                   options=["count", "sum", "mean", "min", "max"], default="count"),
     ], _group_by),
 
-    # Visualize
     Operation("viz_histogram", "Histogram", "Visualize", "viz", [
         ParamSpec("column", "column_numeric", "Column"),
         ParamSpec("bins", "int", "Bins", default=30),
@@ -353,7 +331,6 @@ OPERATIONS: list[Operation] = [
         ParamSpec("lon", "column_numeric", "Longitude"),
     ], map_payload),
 
-    # View
     Operation("view_schema", "Show schema", "View", "view", [], _view_schema),
     Operation("view_row_count", "Show row count", "View", "view", [], _view_row_count),
 ]

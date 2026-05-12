@@ -3,6 +3,12 @@ export interface OpStep {
   params: Record<string, unknown>;
 }
 
+export interface TimelineRange {
+  min: string;
+  max: string;
+  xCol: string;
+}
+
 export interface CellMeta {
   fromChartId?: string;
 }
@@ -26,6 +32,7 @@ export interface ChartCellData {
   spec: Record<string, unknown>;
   sourceStateId: string;
   lineage: string[];
+  timelineRange?: TimelineRange | null;
 }
 
 export type CellData = TableCellData | ChartCellData;

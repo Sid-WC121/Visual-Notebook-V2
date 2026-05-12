@@ -1,12 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { http } from "@/api";
+import { resetSession } from "@/api";
 
 export function useReset() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async () => {
-      await http.post("/reset");
-    },
+    mutationFn: resetSession,
     onSuccess: () => {
       qc.invalidateQueries();
     },

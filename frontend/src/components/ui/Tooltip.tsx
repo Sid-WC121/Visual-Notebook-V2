@@ -2,7 +2,12 @@
 import * as React from "react";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { cn } from "@/utils/cn";
-import type { SimpleTooltipProps } from "@/types/ui";
+
+export interface SimpleTooltipProps {
+  content: React.ReactNode;
+  children: React.ReactNode;
+  side?: "top" | "right" | "bottom" | "left";
+}
 
 export const TooltipProvider = TooltipPrimitive.Provider;
 

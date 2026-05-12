@@ -13,18 +13,3 @@ export function formatCellValue(v: unknown): string {
 export function formatType(kind: string): string {
   return kind.charAt(0).toUpperCase() + kind.slice(1);
 }
-
-export function typeBadge(kind: string): string {
-  switch (kind) {
-    case "numeric":
-      return "#";
-    case "categorical":
-      return "A";
-    case "temporal":
-      return "⌚";
-    case "boolean":
-      return "✓";
-    default:
-      return "?";
-  }
-}

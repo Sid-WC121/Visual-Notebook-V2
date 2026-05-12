@@ -32,30 +32,37 @@ export function useOpForm(op: OperationDef, stateId: string) {
   const colStats = useColumnStats(chosenColumn || null, stateId, !!chosenColumn);
 
   const lastColStatsRef = useRef<unknown>(null);
-  // Update values when colStats change (e.g. for filter_range)
+  const lastChosenColumnRef = useRef("");
+
   useEffect(() => {
     if (colStats.data && colStats.data !== lastColStatsRef.current) {
+      const columnChanged = chosenColumn !== lastChosenColumnRef.current;
       lastColStatsRef.current = colStats.data;
+      lastChosenColumnRef.current = chosenColumn;
+
       setValues((prev) => {
         const next = { ...prev };
         let changed = false;
         for (const p of op.params) {
           if (p.depends_on !== columnParamName) continue;
           if (op.id === "filter_range" && (p.name === "min" || p.name === "max")) {
-            const v = p.name === "min" ? colStats.data?.min : colStats.data?.max;
-            if (typeof v === "number" && next[p.name] !== v) {
-              next[p.name] = v;
-              changed = true;
-            } else if (typeof v === "string" && next[p.name] !== parseFloat(v)) {
-              next[p.name] = parseFloat(v);
-              changed = true;
+            const currentVal = prev[p.name];
+            const isDefault =
+              currentVal === "" || currentVal === p.default || currentVal === undefined;
+
+            if (columnChanged || isDefault) {
+              const v = p.name === "min" ? colStats.data?.min : colStats.data?.max;
+              if (v !== undefined && v !== null && next[p.name] !== v) {
+                next[p.name] = v;
+                changed = true;
+              }
             }
           }
         }
         return changed ? next : prev;
       });
     }
-  }, [colStats.data, op.id, op.params, columnParamName]);
+  }, [colStats.data, op.id, op.params, columnParamName, chosenColumn]);
 
   const isValid = op.params.every((p) => {
     const val = values[p.name];

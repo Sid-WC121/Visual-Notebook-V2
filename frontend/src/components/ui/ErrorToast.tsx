@@ -1,11 +1,11 @@
 import { useEffect } from "react";
-import { useUIStore } from "@/store/ui";
+import { useErrorStore } from "@/store/error";
 import { Button } from "./Button";
 import { X, AlertCircle } from "lucide-react";
 
 export function ErrorToast() {
-  const error = useUIStore((s) => s.errorMessage);
-  const setError = useUIStore((s) => s.setError);
+  const error = useErrorStore((s) => s.errorMessage);
+  const setError = useErrorStore((s) => s.setError);
 
   useEffect(() => {
     if (!error) return;

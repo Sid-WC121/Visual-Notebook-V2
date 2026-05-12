@@ -86,12 +86,26 @@ class GotoRequest(BaseModel):
     state_id: str
 
 
+class MultiExportRequest(BaseModel):
+    state_ids: list[str]
+
+
 class StateNode(BaseModel):
     id: str
     description: str
     count: int
     parent_id: str | None
     is_current: bool
+
+
+class NotebookExportRequest(BaseModel):
+    cells: list[dict]
+
+
+class NotebookImportResponse(BaseModel):
+    cells: list[dict]
+    dataset_name: str
+    rows: int
 
 
 class HistoryResponse(BaseModel):

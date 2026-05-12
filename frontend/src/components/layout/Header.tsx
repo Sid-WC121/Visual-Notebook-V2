@@ -2,18 +2,34 @@ import { useReset } from "@/hooks/useReset";
 import { useSession } from "@/hooks/useSession";
 import { formatNumber } from "@/utils/format";
 import { useNotebookStore } from "@/store/notebook";
-import { Download, Upload } from "lucide-react";
+import { Download, Upload, Save } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import type { HeaderProps } from "@/types/props";
+import { useNotebookExport, useBatchExportCSV } from "@/hooks/useNotebookIO";
+
+export interface HeaderProps {
+  totalRows?: number;
+}
 
 export function Header({ totalRows }: HeaderProps) {
   const { data: session } = useSession();
   const reset = useReset();
   const hasData = !!session?.has_data;
   const isCascading = useNotebookStore((s) => s.isCascading);
+  const cells = useNotebookStore((s) => s.cells);
+  const exporter = useNotebookExport();
+  const batchCSV = useBatchExportCSV();
 
   const onExport = () => {
-    window.open("/api/export", "_blank");
+    const tableStateIds = cells
+      .flatMap((c) => (c.type === "table" ? [c.stateId] : []))
+      .filter(Boolean);
+    if (tableStateIds.length > 0) {
+      batchCSV.mutate(tableStateIds);
+    }
+  };
+
+  const onSaveNotebook = () => {
+    exporter.mutate(cells);
   };
 
   return (
@@ -33,9 +49,24 @@ export function Header({ totalRows }: HeaderProps) {
           <>
             <span className="text-text font-semibold">{session?.dataset_name}</span>
             {totalRows !== undefined && <span>· {formatNumber(totalRows)} rows</span>}
-            <Button onClick={onExport} className="ml-3" variant="primary">
+            <Button
+              onClick={onSaveNotebook}
+              className="ml-3"
+              variant="primary"
+              isLoading={exporter.isPending}
+              loadingMode="progress"
+            >
+              <Save size={14} />
+              Save Notebook
+            </Button>
+            <Button
+              onClick={onExport}
+              variant="secondary"
+              isLoading={batchCSV.isPending}
+              loadingMode="progress"
+            >
               <Download size={14} />
-              Export CSV
+              Export CSV (All)
             </Button>
             <Button onClick={() => reset.mutate()} variant="secondary">
               <Upload size={14} />

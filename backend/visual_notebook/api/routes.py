@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import io
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 
 from visual_notebook.api.deps import Session, get_session
@@ -21,6 +21,9 @@ from visual_notebook.api.schemas import (
     ExecuteResponse,
     GotoRequest,
     HistoryResponse,
+    MultiExportRequest,
+    NotebookExportRequest,
+    NotebookImportResponse,
     OperationsCatalog,
     PreviewResponse,
     SchemaResponse,
@@ -30,10 +33,8 @@ from visual_notebook.api.schemas import (
 from visual_notebook.data.schema import column_stats, schema_with_dtypes
 from visual_notebook.domain.operations import operations_catalog
 
-router = APIRouter(prefix="/api")
+router = APIRouter()
 
-
-# ── session ────────────────────────────────────────────────────────────
 
 @router.get("/session", response_model=SessionInfo)
 def get_session_info(sess: Session = Depends(get_session)) -> SessionInfo:
@@ -51,7 +52,41 @@ def reset(sess: Session = Depends(get_session)) -> dict:
     return {"ok": True}
 
 
-# ── upload ─────────────────────────────────────────────────────────────
+@router.post("/export-notebook")
+def export_notebook(
+    req: NotebookExportRequest,
+    sess: Session = Depends(get_session),
+):
+    if not sess.controller.has_data:
+        raise HTTPException(status_code=400, detail="No dataset loaded.")
+    data = sess.controller.export_notebook_zip(req.cells)
+    name = (sess.controller.dataset_name or "notebook").rsplit(".", 1)[0] + ".nb.zip"
+    return StreamingResponse(
+        io.BytesIO(data),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@router.post("/import-notebook", response_model=NotebookImportResponse)
+async def import_notebook(
+    file: UploadFile = File(...),
+    sess: Session = Depends(get_session),
+) -> NotebookImportResponse:
+    content = await file.read()
+    try:
+        cells = sess.controller.import_notebook_zip(content)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    history = sess.controller.history
+    assert history is not None
+    return NotebookImportResponse(
+        cells=cells,
+        dataset_name=sess.controller.dataset_name or "imported",
+        rows=history.current.count,
+    )
+
 
 @router.post("/upload", response_model=UploadResponse)
 async def upload(
@@ -70,8 +105,6 @@ async def upload(
         rows=history.current.count,
     )
 
-
-# ── schema / preview / stats ───────────────────────────────────────────
 
 def _require_history(sess: Session):
     if not sess.controller.has_data:
@@ -134,8 +167,6 @@ def get_column_stats(
     )
 
 
-# ── operations catalog + execute / goto / branch ───────────────────────
-
 @router.get("/operations", response_model=OperationsCatalog)
 def list_operations() -> OperationsCatalog:
     return OperationsCatalog(operations=operations_catalog())  # type: ignore[arg-type]
@@ -187,8 +218,6 @@ def history_payload(sess: Session = Depends(get_session)) -> HistoryResponse:
     return HistoryResponse(**sess.controller.history_payload())
 
 
-# ── export ─────────────────────────────────────────────────────────────
-
 @router.get("/export")
 def export(
     state_id: str | None = Query(None),
@@ -196,10 +225,25 @@ def export(
 ):
     if not sess.controller.has_data:
         raise HTTPException(status_code=400, detail="No dataset loaded.")
-    data = sess.controller.export_csv(state_id=state_id)
-    name = (sess.controller.dataset_name or "export") + ".csv"
+    data, name = sess.controller.export_csv(state_id=state_id)
     return StreamingResponse(
         io.BytesIO(data),
         media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@router.post("/export-all")
+def export_all(
+    req: MultiExportRequest = Body(...),
+    sess: Session = Depends(get_session),
+):
+    if not sess.controller.has_data:
+        raise HTTPException(status_code=400, detail="No dataset loaded.")
+    data = sess.controller.export_all_csv_zip(req.state_ids)
+    name = (sess.controller.dataset_name or "export").rsplit(".", 1)[0] + "_all.zip"
+    return StreamingResponse(
+        io.BytesIO(data),
+        media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )

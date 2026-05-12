@@ -1,4 +1,6 @@
 import type { ColumnType } from "@/types/schema";
+import { Hash, Type, Clock, Check, HelpCircle } from "lucide-react";
+import React from "react";
 
 export const TYPE_BADGE_BG: Record<ColumnType, string> = {
   numeric: "bg-indigo-50 text-indigo-700",
@@ -6,6 +8,14 @@ export const TYPE_BADGE_BG: Record<ColumnType, string> = {
   temporal: "bg-amber-50 text-amber-700",
   boolean: "bg-pink-50 text-pink-700",
   other: "bg-panel3 text-textdim",
+};
+
+export const TYPE_ICONS: Record<ColumnType, React.ElementType> = {
+  numeric: Hash,
+  categorical: Type,
+  temporal: Clock,
+  boolean: Check,
+  other: HelpCircle,
 };
 
 export const TYPE_BORDER: Record<string, string> = {

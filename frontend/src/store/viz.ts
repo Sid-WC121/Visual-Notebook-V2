@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import type { OperationDef } from "@/types/operations";
 
 export interface SlotMap {
   [slotName: string]: { column: string; type: string };
@@ -9,14 +8,7 @@ export interface ExtraMap {
   [name: string]: number | string;
 }
 
-interface UIState {
-  dialogOp: OperationDef | null;
-  openDialog: (op: OperationDef) => void;
-  closeDialog: () => void;
-
-  errorMessage: string | null;
-  setError: (msg: string | null) => void;
-
+interface VizState {
   vizCellId: string | null;
   chartTypeId: string;
   slots: SlotMap;
@@ -30,14 +22,7 @@ interface UIState {
   setExtras: (e: ExtraMap) => void;
 }
 
-export const useUIStore = create<UIState>((set) => ({
-  dialogOp: null,
-  openDialog: (op) => set({ dialogOp: op }),
-  closeDialog: () => set({ dialogOp: null }),
-
-  errorMessage: null,
-  setError: (msg) => set({ errorMessage: msg }),
-
+export const useVizStore = create<VizState>((set) => ({
   vizCellId: null,
   chartTypeId: "viz_histogram",
   slots: {},

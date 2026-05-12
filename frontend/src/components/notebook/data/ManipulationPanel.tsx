@@ -5,9 +5,14 @@ import { useNotebookStore } from "@/store/notebook";
 import { OpForm } from "@/components/notebook/data/OpForm";
 import { DATA_OP_ICONS } from "@/constants/operations";
 import { Package } from "lucide-react";
-import type { ManipulationPanelProps } from "@/types/props";
 
-export function ManipulationPanel({ cell, cellIndex, onClose }: ManipulationPanelProps) {
+export interface ManipulationPanelProps {
+  stateId: string;
+  cellIndex: number;
+  onClose: () => void;
+}
+
+export function ManipulationPanel({ stateId, cellIndex, onClose }: ManipulationPanelProps) {
   const [selectedOp, setSelectedOp] = useState<OperationDef | null>(null);
   const { data: ops } = useOperations();
   const applyChainAndCascade = useNotebookStore((s) => s.applyChainAndCascade);
@@ -20,7 +25,7 @@ export function ManipulationPanel({ cell, cellIndex, onClose }: ManipulationPane
     return (
       <OpForm
         op={selectedOp}
-        stateId={cell.stateId}
+        stateId={stateId}
         onBack={() => setSelectedOp(null)}
         onApply={async (values) => {
           await applyChainAndCascade(cellIndex, [{ op_id: selectedOp.id, params: values }]);

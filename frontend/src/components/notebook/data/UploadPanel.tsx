@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useFileDrop } from "@/hooks/useFileDrop";
 import { Badge } from "@/components/ui/Badge";
+import { Upload } from "lucide-react";
 
 export function UploadPanel() {
   const { upload, inputRef, isDragging, onSelect, onDrop, onDragEnter, onDragOver, onDragLeave } =
@@ -21,15 +22,15 @@ export function UploadPanel() {
         onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
-        <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5 bg-accent50 text-accent text-3xl border border-indigo-100">
-          ⬆
+        <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5 bg-accent50 text-accent border border-indigo-100">
+          <Upload size={32} />
         </div>
         <h2 className="text-xl font-semibold mb-2 text-text">
           {upload.isPending ? "Uploading…" : "Drop a file here"}
         </h2>
         <p className="text-sm text-textdim mb-5">or click anywhere in this area to browse</p>
         <div className="inline-flex gap-2 flex-wrap justify-center">
-          {[".csv", ".tsv", ".parquet"].map((ext) => (
+          {[".csv", ".tsv", ".parquet", ".nb.zip"].map((ext) => (
             <Badge key={ext} variant="muted">
               {ext}
             </Badge>
@@ -50,7 +51,7 @@ export function UploadPanel() {
         <input
           ref={inputRef}
           type="file"
-          accept=".csv,.tsv,.parquet"
+          accept=".csv,.tsv,.parquet,.nb.zip"
           className="hidden"
           onChange={(e) => onSelect(e.target.files?.[0] ?? null)}
         />

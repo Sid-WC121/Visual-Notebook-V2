@@ -1,15 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { http } from "@/api";
-import { OperationsCatalog } from "@/types/operations";
+import { fetchOperations } from "@/api";
 import { K } from "@/constants/keys";
 
 export function useOperations() {
   return useQuery({
     queryKey: K.ops,
-    queryFn: async (): Promise<OperationsCatalog> => {
-      const { data } = await http.get<OperationsCatalog>("/operations");
-      return data;
-    },
+    queryFn: fetchOperations,
     staleTime: Infinity,
   });
 }
