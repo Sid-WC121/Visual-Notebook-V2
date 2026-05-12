@@ -5,7 +5,7 @@ import { useSchema } from "@/hooks/useSchema";
 import type { ColumnType } from "@/types/schema";
 import { formatCellValue, typeBadge } from "@/lib/format";
 import { TYPE_BADGE_BG } from "@/constants/ui";
-import { PageBtn } from "@/components/ui/PageBtn";
+import { Button } from "@/components/ui/Button";
 import { Label } from "@/components/ui/Label";
 import { SimpleTooltip } from "@/components/ui/Tooltip";
 
@@ -47,9 +47,9 @@ export function TablePreview({ stateId }: TablePreviewProps) {
         className="flex items-center justify-between gap-3 px-3.5 py-2.5
                          bg-panel2 border-b border-border flex-wrap"
       >
-       <Label variant="mute" tracking="wider" size="sm">
-         Preview
-       </Label>
+        <Label variant="mute" tracking="wider" size="sm">
+          Preview
+        </Label>
         <div className="flex items-center gap-3 ml-auto">
           <div className="font-mono text-[11px] text-textdim">
             rows <b className="text-text font-semibold">{(start + 1).toLocaleString()}</b>
@@ -63,31 +63,48 @@ export function TablePreview({ stateId }: TablePreviewProps) {
 
           <div className="flex items-center gap-0.5">
             <SimpleTooltip content="First page">
-              <PageBtn label="«" title="First" onClick={() => setOffset(0)} disabled={!hasPrev} />
+              <Button
+                variant="pagination"
+                size="square"
+                onClick={() => setOffset(0)}
+                disabled={!hasPrev}
+                aria-label="First"
+              >
+                «
+              </Button>
             </SimpleTooltip>
             <SimpleTooltip content="Previous page">
-              <PageBtn
-                label="‹"
-                title="Previous"
+              <Button
+                variant="pagination"
+                size="square"
                 onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
                 disabled={!hasPrev}
-              />
+                aria-label="Previous"
+              >
+                ‹
+              </Button>
             </SimpleTooltip>
             <SimpleTooltip content="Next page">
-              <PageBtn
-                label="›"
-                title="Next"
+              <Button
+                variant="pagination"
+                size="square"
                 onClick={() => setOffset(offset + PAGE_SIZE)}
                 disabled={!hasNext}
-              />
+                aria-label="Next"
+              >
+                ›
+              </Button>
             </SimpleTooltip>
             <SimpleTooltip content="Last page">
-              <PageBtn
-                label="»"
-                title="Last"
+              <Button
+                variant="pagination"
+                size="square"
                 onClick={() => setOffset(lastPageOffset)}
                 disabled={!hasNext}
-              />
+                aria-label="Last"
+              >
+                »
+              </Button>
             </SimpleTooltip>
           </div>
         </div>
