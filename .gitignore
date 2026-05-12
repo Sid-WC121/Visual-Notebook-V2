@@ -65,4 +65,8 @@ coverage.*
 .mcp.json
 CLAUDE.md
 
+# Agents
+/.agents/
+skills-lock.json
+
 .gitignore

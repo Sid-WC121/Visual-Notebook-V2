@@ -113,7 +113,7 @@ export function MultiSelect({
                       )}
                     >
                       {opt}
-                      {isSelected && <span>✓</span>}
+                      {isSelected ? <span>✓</span> : null}
                     </div>
                   );
                 })

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useNotebookStore } from "@/store/notebook";
-import { CellWrapper } from "@/components/notebook/CellWrapper";
+import { NotebookContent } from "@/components/notebook/NotebookContent";
 
 export function NotebookPage() {
   const cells = useNotebookStore((s) => s.cells);
@@ -16,11 +16,9 @@ export function NotebookPage() {
   }, [cells.length, lastAction]);
 
   return (
-    <div className="flex flex-col gap-6 p-4 max-w-5xl mx-auto pb-24">
-      {cells.map((cell, index) => (
-        <CellWrapper key={cell.id} cell={cell} index={index} total={cells.length} />
-      ))}
+    <>
+      <NotebookContent cells={cells} />
       <div ref={bottomRef} />
-    </div>
+    </>
   );
 }

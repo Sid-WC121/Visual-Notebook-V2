@@ -3,7 +3,7 @@ import { useSession } from "@/hooks/api/useSession";
 import { formatNumber } from "@/utils/format";
 import { useNotebookStore } from "@/store/notebook";
 import { Download, Upload, Save } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonProgress } from "@/components/ui/Button";
 import { useNotebookExport, useBatchExportCSV } from "@/hooks/api/useNotebookIO";
 
 export interface HeaderProps {
@@ -48,23 +48,19 @@ export function Header({ totalRows }: HeaderProps) {
         {hasData ? (
           <>
             <span className="text-text font-semibold">{session?.dataset_name}</span>
-            {totalRows !== undefined && <span>· {formatNumber(totalRows)} rows</span>}
+            {totalRows !== undefined ? <span>· {formatNumber(totalRows)} rows</span> : null}
             <Button
               onClick={onSaveNotebook}
               className="ml-3"
               variant="primary"
-              isLoading={exporter.isPending}
-              loadingMode="progress"
+              disabled={exporter.isPending}
             >
+              {exporter.isPending ? <ButtonProgress /> : null}
               <Save size={14} />
               Save Notebook
             </Button>
-            <Button
-              onClick={onExport}
-              variant="secondary"
-              isLoading={batchCSV.isPending}
-              loadingMode="progress"
-            >
+            <Button onClick={onExport} variant="secondary" disabled={batchCSV.isPending}>
+              {batchCSV.isPending ? <ButtonProgress /> : null}
               <Download size={14} />
               Export CSV (All)
             </Button>

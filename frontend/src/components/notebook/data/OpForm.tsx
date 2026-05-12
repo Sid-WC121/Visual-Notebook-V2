@@ -2,7 +2,7 @@ import { useSchema } from "@/hooks/api/useSchema";
 import { useOpForm } from "@/hooks/useOpForm";
 import type { OperationDef } from "@/types/operations";
 import { Field } from "@/components/ui/Field";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonSpinner } from "@/components/ui/Button";
 import { ChevronLeft } from "lucide-react";
 
 export interface OpFormProps {
@@ -53,16 +53,21 @@ export function OpForm({ op, stateId, onBack, onApply, isPending, error }: OpFor
           })}
         </div>
       )}
-      {error && <p className="text-[11px] text-danger">{error}</p>}
+      {error ? <p className="text-[11px] text-danger">{error}</p> : null}
 
       <Button
         onClick={() => onApply(values)}
         disabled={!isValid || isPending}
-        isLoading={isPending}
         variant="primary"
         className="self-start"
       >
-        {isPending ? "Applying cascade…" : "Apply"}
+        {isPending ? (
+          <>
+            <ButtonSpinner /> Applying cascade…
+          </>
+        ) : (
+          "Apply"
+        )}
       </Button>
     </div>
   );

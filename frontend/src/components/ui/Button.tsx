@@ -4,23 +4,43 @@ import { cn } from "@/utils/cn";
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "outline" | "ghost" | "danger" | "pagination";
   size?: "sm" | "md" | "lg" | "icon" | "square";
-  isLoading?: boolean;
-  loadingMode?: "spinner" | "progress";
+}
+
+export function ButtonSpinner({ className }: { className?: string }) {
+  return (
+    <svg
+      className={cn("animate-spin -ml-1 mr-2 h-4 w-4", className)}
+      xmlns="http://www.w3.org/2000/svg"
+      fill="none"
+      viewBox="0 0 24 24"
+    >
+      <circle
+        className="opacity-25"
+        cx="12"
+        cy="12"
+        r="10"
+        stroke="currentColor"
+        strokeWidth="4"
+      ></circle>
+      <path
+        className="opacity-75"
+        fill="currentColor"
+        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+      ></path>
+    </svg>
+  );
+}
+
+export function ButtonProgress() {
+  return (
+    <div className="absolute inset-0 pointer-events-none">
+      <div className="h-full bg-white/25 animate-progress-ind w-full" />
+    </div>
+  );
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  (
-    {
-      className,
-      variant = "primary",
-      size = "md",
-      isLoading,
-      loadingMode = "spinner",
-      children,
-      ...props
-    },
-    ref,
-  ) => {
+  ({ className, variant = "primary", size = "md", children, ...props }, ref) => {
     const variants = {
       primary: "bg-accent text-white border-accent hover:opacity-90",
       secondary: "bg-panel border-border text-text hover:bg-panel2 hover:border-border2",
@@ -48,36 +68,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           sizes[size],
           className,
         )}
-        disabled={isLoading || props.disabled}
         {...props}
       >
-        {isLoading && loadingMode === "spinner" && (
-          <svg
-            className="animate-spin -ml-1 mr-2 h-4 w-4"
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <circle
-              className="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              strokeWidth="4"
-            ></circle>
-            <path
-              className="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            ></path>
-          </svg>
-        )}
-        {isLoading && loadingMode === "progress" && (
-          <div className="absolute inset-0 pointer-events-none">
-            <div className="h-full bg-white/25 animate-progress-ind w-full" />
-          </div>
-        )}
         {children}
       </button>
     );

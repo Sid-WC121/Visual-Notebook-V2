@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/Badge";
 import { BarChart3, Download, X, ChevronRight } from "lucide-react";
 import React from "react";
 import { cn } from "@/utils/cn";
+import { useScrollSync } from "@/hooks/useScrollSync";
 
 export interface ChartHeaderProps {
   chartTitle: string;
@@ -22,42 +23,10 @@ export function ChartHeader({
   onTruncate,
 }: ChartHeaderProps) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
-  const [overflow, setOverflow] = React.useState({ left: false, right: false });
-
-  const checkScroll = () => {
-    const el = scrollRef.current;
-    if (el) {
-      setOverflow({
-        left: el.scrollLeft > 4,
-        right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
-      });
-    }
-  };
-
-  React.useEffect(() => {
-    const el = scrollRef.current;
-    if (el) {
-      el.scrollLeft = el.scrollWidth;
-      const timer = setTimeout(checkScroll, 0);
-      el.addEventListener("scroll", checkScroll, { passive: true });
-      window.addEventListener("resize", checkScroll);
-      return () => {
-        clearTimeout(timer);
-        el.removeEventListener("scroll", checkScroll);
-        window.removeEventListener("resize", checkScroll);
-      };
-    }
-  }, [lineage]);
-
-  const maskClass = (() => {
-    if (overflow.left && overflow.right) return "mask-fade-both";
-    if (overflow.left) return "mask-fade-left";
-    if (overflow.right) return "mask-fade-right";
-    return "";
-  })();
+  const { maskClass } = useScrollSync(scrollRef, [lineage]);
 
   return (
-    <header className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-panel2 border-b border-border h-[52px]">
+    <header className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-panel2 border-b border-border h-13">
       <div className="flex items-center gap-2 min-w-0 flex-1">
         <Label
           variant="accent"

@@ -1,7 +1,4 @@
 import clsx from "clsx";
-import { useState } from "react";
-import { usePreview } from "@/hooks/api/usePreview";
-import { useSchema } from "@/hooks/api/useSchema";
 import type { ColumnType } from "@/types/schema";
 import { formatCellValue } from "@/utils/format";
 import { TYPE_BADGE_BG, TYPE_ICONS } from "@/constants/ui";
@@ -9,18 +6,27 @@ import { ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight } from "lucide-r
 import { Button } from "@/components/ui/Button";
 import { Label } from "@/components/ui/Label";
 import { SimpleTooltip } from "@/components/ui/Tooltip";
+import { useTablePreview } from "../../../hooks/useTablePreview";
 
 export interface TablePreviewProps {
   stateId: string;
 }
 
-const PAGE_SIZE = 50;
-
 export function TablePreview({ stateId }: TablePreviewProps) {
-  const [offset, setOffset] = useState(0);
-
-  const { data: preview, isFetching } = usePreview(stateId, PAGE_SIZE, offset);
-  const { data: schema } = useSchema(stateId);
+  const {
+    preview,
+    isFetching,
+    typeByCol,
+    total,
+    start,
+    end,
+    hasPrev,
+    hasNext,
+    handleFirstPage,
+    handlePrevPage,
+    handleNextPage,
+    handleLastPage,
+  } = useTablePreview(stateId);
 
   if (!preview) {
     return (
@@ -29,15 +35,6 @@ export function TablePreview({ stateId }: TablePreviewProps) {
       </section>
     );
   }
-
-  const typeByCol = new Map((schema?.columns ?? []).map((c) => [c.name, c.type]));
-
-  const total = preview.total;
-  const start = preview.offset;
-  const end = preview.offset + preview.shown;
-  const hasPrev = offset > 0;
-  const hasNext = end < total;
-  const lastPageOffset = Math.max(0, Math.floor((total - 1) / PAGE_SIZE) * PAGE_SIZE);
 
   return (
     <section className="bg-panel overflow-hidden">
@@ -61,7 +58,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
               <Button
                 variant="pagination"
                 size="square"
-                onClick={() => setOffset(0)}
+                onClick={handleFirstPage}
                 disabled={!hasPrev}
                 aria-label="First"
               >
@@ -72,7 +69,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
               <Button
                 variant="pagination"
                 size="square"
-                onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+                onClick={handlePrevPage}
                 disabled={!hasPrev}
                 aria-label="Previous"
               >
@@ -83,7 +80,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
               <Button
                 variant="pagination"
                 size="square"
-                onClick={() => setOffset(offset + PAGE_SIZE)}
+                onClick={handleNextPage}
                 disabled={!hasNext}
                 aria-label="Next"
               >
@@ -94,7 +91,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
               <Button
                 variant="pagination"
                 size="square"
-                onClick={() => setOffset(lastPageOffset)}
+                onClick={handleLastPage}
                 disabled={!hasNext}
                 aria-label="Last"
               >

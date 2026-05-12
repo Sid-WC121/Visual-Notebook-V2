@@ -1,13 +1,9 @@
-import { useEffect } from "react";
-import { useSchema } from "@/hooks/api/useSchema";
 import { CHART_TYPES } from "@/constants/charts";
-import { useNotebookStore } from "@/store/notebook";
-import { useVizStore } from "@/store/viz";
-import type { ColumnType, SchemaColumn } from "@/types/schema";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonSpinner } from "@/components/ui/Button";
 import { InlineChip } from "@/components/ui/InlineChip";
 import { Slot } from "@/components/ui/Slot";
 import { Label } from "@/components/ui/Label";
+import { useVisualizationPanel, TYPE_ORDER } from "../../../hooks/useVisualizationPanel";
 
 export interface VisualizationPanelProps {
   cellId: string;
@@ -22,58 +18,19 @@ export function VisualizationPanel({
   cellIndex,
   onClose,
 }: VisualizationPanelProps) {
-  const chartTypeId = useVizStore((s) => s.chartTypeId);
-  const setChartTypeId = useVizStore((s) => s.setChartTypeId);
-  const slots = useVizStore((s) => s.slots);
-  const extras = useVizStore((s) => s.extras);
-  const setExtra = useVizStore((s) => s.setExtra);
-  const setExtras = useVizStore((s) => s.setExtras);
-  const vizCellId = useVizStore((s) => s.vizCellId);
-
-  const appendChartCell = useNotebookStore((s) => s.appendChartCell);
-  const isCascading = useNotebookStore((s) => s.isCascading);
-  const cascadeError = useNotebookStore((s) => s.cascadeError);
-  const { data: schema } = useSchema(stateId);
-
-  const setSlot = useVizStore((s) => s.setSlot);
-  const active = CHART_TYPES.find((c) => c.id === chartTypeId) ?? CHART_TYPES[0];
-
-  useEffect(() => {
-    if (active.extras.length === 0) return;
-    const next: Record<string, number> = {};
-    for (const e of active.extras) next[e.name] = e.default;
-    setExtras(next);
-  }, [chartTypeId, active.extras, setExtras]);
-
-  const mySlots = vizCellId === cellId ? slots : {};
-  const allFilled = active.slots.every((s) => mySlots[s.name]);
-
-  const onGenerate = async () => {
-    if (!allFilled) return;
-    const params: Record<string, unknown> = {};
-    for (const s of active.slots) params[s.name] = mySlots[s.name]!.column;
-    for (const e of active.extras) params[e.name] = extras[e.name] ?? e.default;
-
-    await appendChartCell(cellIndex, active.id, params);
-    if (!useNotebookStore.getState().cascadeError) onClose();
-  };
-
-  const makeAssignHandler = (col: SchemaColumn) => () => {
-    const firstEmpty = active.slots.find((s) => {
-      const alreadyFilled = !!mySlots[s.name];
-      const compatible = s.accepts === "any" || s.accepts === col.type;
-      return !alreadyFilled && compatible;
-    });
-    if (firstEmpty) setSlot(firstEmpty.name, col.name, col.type);
-  };
-
-  const TYPE_ORDER: ColumnType[] = ["numeric", "temporal", "categorical", "boolean", "other"];
-  const grouped = new Map<ColumnType, SchemaColumn[]>();
-  for (const col of schema?.columns ?? []) {
-    const list = grouped.get(col.type as ColumnType) ?? [];
-    list.push(col);
-    grouped.set(col.type as ColumnType, list);
-  }
+  const {
+    chartTypeId,
+    setChartTypeId,
+    extras,
+    setExtra,
+    isCascading,
+    cascadeError,
+    active,
+    allFilled,
+    onGenerate,
+    makeAssignHandler,
+    groupedColumns,
+  } = useVisualizationPanel(cellId, stateId, cellIndex, onClose);
 
   return (
     <div className="flex flex-col gap-3">
@@ -99,7 +56,7 @@ export function VisualizationPanel({
           </Label>
           <div className="flex flex-col gap-1">
             {TYPE_ORDER.map((type) => {
-              const cols = grouped.get(type) ?? [];
+              const cols = groupedColumns.get(type) ?? [];
               if (cols.length === 0) return null;
               return cols.map((col) => (
                 <InlineChip
@@ -139,16 +96,21 @@ export function VisualizationPanel({
             </div>
           )}
 
-          {cascadeError && <p className="text-[11px] text-danger">{cascadeError}</p>}
+          {cascadeError ? <p className="text-[11px] text-danger">{cascadeError}</p> : null}
 
           <Button
             onClick={onGenerate}
-            disabled={!allFilled}
-            isLoading={isCascading}
+            disabled={!allFilled || isCascading}
             variant={allFilled ? "primary" : "secondary"}
             className="self-start"
           >
-            {isCascading ? "Generating…" : "Generate"}
+            {isCascading ? (
+              <>
+                <ButtonSpinner /> Generating…
+              </>
+            ) : (
+              "Generate"
+            )}
           </Button>
         </div>
       </div>

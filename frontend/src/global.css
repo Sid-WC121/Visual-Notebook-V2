@@ -112,6 +112,12 @@
     mask-image: linear-gradient(to left, transparent, black 40px);
   }
   .mask-fade-both {
-    mask-image: linear-gradient(to right, transparent, black 40px, black calc(100% - 40px), transparent);
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black 40px,
+      black calc(100% - 40px),
+      transparent
+    );
   }
 }

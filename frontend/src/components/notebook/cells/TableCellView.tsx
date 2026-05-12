@@ -8,6 +8,7 @@ import { X, Download, Database, Table, ChevronRight } from "lucide-react";
 import { cn } from "@/utils/cn";
 import type { TableCellData } from "@/types/notebook";
 import React from "react";
+import { useScrollSync } from "@/hooks/useScrollSync";
 
 export interface TableCellViewProps {
   cell: TableCellData;
@@ -18,44 +19,12 @@ export interface TableCellViewProps {
 export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
   const truncateFrom = useNotebookStore((s) => s.truncateFrom);
   const scrollRef = React.useRef<HTMLDivElement>(null);
-  const [overflow, setOverflow] = React.useState({ left: false, right: false });
-
-  const checkScroll = () => {
-    const el = scrollRef.current;
-    if (el) {
-      setOverflow({
-        left: el.scrollLeft > 4,
-        right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
-      });
-    }
-  };
-
-  React.useEffect(() => {
-    const el = scrollRef.current;
-    if (el) {
-      el.scrollLeft = el.scrollWidth;
-      const timer = setTimeout(checkScroll, 0);
-      el.addEventListener("scroll", checkScroll, { passive: true });
-      window.addEventListener("resize", checkScroll);
-      return () => {
-        clearTimeout(timer);
-        el.removeEventListener("scroll", checkScroll);
-        window.removeEventListener("resize", checkScroll);
-      };
-    }
-  }, [cell.lineage]);
-
-  const maskClass = (() => {
-    if (overflow.left && overflow.right) return "mask-fade-both";
-    if (overflow.left) return "mask-fade-left";
-    if (overflow.right) return "mask-fade-right";
-    return "";
-  })();
+  const { maskClass } = useScrollSync(scrollRef, [cell.lineage]);
 
   return (
     <div className="flex flex-col">
       <div className="bg-panel border border-border rounded-lg shadow-card overflow-hidden">
-        <header className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-panel2 border-b border-border h-[52px]">
+        <header className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-panel2 border-b border-border h-13">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <Label
               variant="accent"
