@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { OperationDef } from "@/types/operations";
+import type { OperationDef } from "@/types/operations.types";
 
 export interface SlotMap {
   [slotName: string]: { column: string; type: string };

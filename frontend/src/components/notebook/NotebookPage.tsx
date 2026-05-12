@@ -1,8 +1,6 @@
 import { useEffect, useRef } from "react";
-import type { CellData } from "@/types/notebook";
 import { useNotebookStore } from "@/store/notebook";
-import { ChartCellView } from "@/components/notebook/cells/ChartCellView";
-import { TableCellView } from "@/components/notebook/cells/TableCellView";
+import { CellWrapper } from "@/components/notebook/CellWrapper";
 
 export function NotebookPage() {
   const cells = useNotebookStore((s) => s.cells);
@@ -24,20 +22,4 @@ export function NotebookPage() {
       <div ref={bottomRef} />
     </div>
   );
-}
-
-interface CellWrapperProps {
-  cell: CellData;
-  index: number;
-  total: number;
-}
-
-function CellWrapper({ cell, index }: CellWrapperProps) {
-  if (cell.type === "table") {
-    return <TableCellView cell={cell} cellIndex={index} isRoot={index === 0} />;
-  }
-  if (cell.type === "chart") {
-    return <ChartCellView cell={cell} cellIndex={index} />;
-  }
-  return null;
 }

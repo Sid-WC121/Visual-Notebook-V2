@@ -1,4 +1,4 @@
-import { ChartType } from "@/types/charts";
+import { ChartType } from "@/types/charts.types";
 import { BarChart3, BarChartHorizontal, ScatterChart, LineChart, Grid3X3, Map } from "lucide-react";
 import React from "react";
 
@@ -58,3 +58,11 @@ export const CHART_TYPES: ChartType[] = [
     extras: [],
   },
 ];
+
+export const FILTER_HINTS: Record<string, string> = {
+  viz_histogram: "Click on a bar to filter by that bin.",
+  viz_bar_topn: "Click on a bar to filter by that category.",
+  viz_scatter: "Use the rectangle or lasso tool (top right toolbox) to select points and filter.",
+  viz_timeline: "Use the slider to select a range, then click Apply.",
+  viz_heatmap: "Click on a cell to filter by that combination of values.",
+};

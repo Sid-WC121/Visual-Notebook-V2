@@ -1,11 +1,10 @@
-import type { ColumnType } from "@/types/schema";
-import type { ParamSpec } from "@/types/operations";
+import type { ColumnType } from "@/types/schema.types";
+import type { ParamSpec } from "@/types/operations.types";
 import { MultiSelect } from "@/components/ui/MultiSelect";
-import { cn } from "@/lib/utils";
 
 const inputCls =
   "bg-panel border border-border rounded-md text-[13px] px-2.5 py-2 w-full " +
-  "focus:outline-none focus:border-accent focus:shadow-glow transition-colors";
+  "focus:outline-hidden focus:border-accent focus:shadow-glow transition-colors";
 
 export interface FieldProps {
   spec: ParamSpec;
@@ -47,7 +46,7 @@ export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
         <select
           value={val}
           onChange={(e) => onChange(e.target.value)}
-          className={cn(inputCls, val === "" ? "text-textmute" : "text-text")}
+          className={`${inputCls} ${val === "" ? "text-textmute" : "text-text"}`}
         >
           {optional ? (
             <option value="">(None - count rows)</option>
@@ -88,7 +87,7 @@ export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
         <select
           value={val}
           onChange={(e) => onChange(e.target.value)}
-          className={cn(inputCls, val === "" ? "text-textmute" : "text-text")}
+          className={`${inputCls} ${val === "" ? "text-textmute" : "text-text"}`}
         >
           <option value="" disabled hidden>
             Select a value...
@@ -125,7 +124,7 @@ export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
         <select
           value={val}
           onChange={(e) => onChange(e.target.value)}
-          className={cn(inputCls, val === "" ? "text-textmute" : "text-text")}
+          className={`${inputCls} ${val === "" ? "text-textmute" : "text-text"}`}
         >
           <option value="" disabled hidden>
             {placeholder}
@@ -140,7 +139,6 @@ export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
     );
   }
 
-
   if (spec.kind === "number" || spec.kind === "int") {
     return (
       <div className="flex flex-col gap-1.5">
@@ -150,7 +148,7 @@ export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
           step={spec.kind === "int" ? 1 : "any"}
           value={(value as number) ?? 0}
           onChange={(e) => onChange(Number(e.target.value))}
-          className={cn(inputCls, "text-text")}
+          className={`${inputCls} text-text`}
         />
       </div>
     );
@@ -163,7 +161,7 @@ export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
         type="text"
         value={(value as string) ?? ""}
         onChange={(e) => onChange(e.target.value)}
-        className={cn(inputCls, "text-text")}
+        className={`${inputCls} text-text`}
       />
     </div>
   );

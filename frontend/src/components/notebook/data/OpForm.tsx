@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useColumnStats } from "@/hooks/useColumnStats";
 import { useSchema } from "@/hooks/useSchema";
-import type { OperationDef } from "@/types/operations";
+import type { OperationDef } from "@/types/operations.types";
 import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { ChevronLeft } from "lucide-react";
@@ -18,26 +18,45 @@ export interface OpFormProps {
 export function OpForm({ op, stateId, onBack, onApply, isPending, error }: OpFormProps) {
   const { data: schema } = useSchema(stateId);
   const [values, setValues] = useState<Record<string, unknown>>({});
+  const [prevOp, setPrevOp] = useState<OperationDef | null>(null);
+  const [prevColStats, setPrevColStats] = useState<unknown>(null);
 
-  useEffect(() => {
-    setValues((prevValues) => {
-      const init: Record<string, unknown> = { ...prevValues };
-      let changed = false;
-      for (const p of op.params) {
-        if (init[p.name] !== undefined) continue;
-        changed = true;
-        if (p.default !== undefined && p.default !== null) init[p.name] = p.default;
-        else if (p.kind === "multi_values_from_column" || p.kind === "columns_multi")
-          init[p.name] = [];
-        else init[p.name] = "";
-      }
-      return changed ? init : prevValues;
-    });
-  }, [op]);
+  if (op !== prevOp) {
+    setPrevOp(op);
+    const init: Record<string, unknown> = { ...values };
+    for (const p of op.params) {
+      if (init[p.name] !== undefined) continue;
+      if (p.default !== undefined && p.default !== null) init[p.name] = p.default;
+      else if (p.kind === "multi_values_from_column" || p.kind === "columns_multi")
+        init[p.name] = [];
+      else init[p.name] = "";
+    }
+    setValues(init);
+  }
 
   const columnParamName = op.params.find((p) => p.kind.startsWith("column"))?.name;
   const chosenColumn = (columnParamName ? values[columnParamName] : "") as string;
   const colStats = useColumnStats(chosenColumn || null, stateId, !!chosenColumn);
+
+  if (colStats.data && colStats.data !== prevColStats) {
+    setPrevColStats(colStats.data);
+    const next = { ...values };
+    let changed = false;
+    for (const p of op.params) {
+      if (p.depends_on !== columnParamName) continue;
+      if (op.id === "filter_range" && (p.name === "min" || p.name === "max")) {
+        const v = p.name === "min" ? colStats.data.min : colStats.data.max;
+        if (typeof v === "number" && next[p.name] !== v) {
+          next[p.name] = v;
+          changed = true;
+        } else if (typeof v === "string" && next[p.name] !== parseFloat(v)) {
+          next[p.name] = parseFloat(v);
+          changed = true;
+        }
+      }
+    }
+    if (changed) setValues(next);
+  }
 
   const isValid = op.params.every((p) => {
     const val = values[p.name];
@@ -51,29 +70,6 @@ export function OpForm({ op, stateId, onBack, onApply, isPending, error }: OpFor
       return val !== undefined && val !== null && val !== "";
     return true;
   });
-
-  useEffect(() => {
-    if (!colStats.data) return;
-
-    setValues((prev) => {
-      let changed = false;
-      const next = { ...prev };
-      for (const p of op.params) {
-        if (p.depends_on !== columnParamName) continue;
-        if (op.id === "filter_range" && (p.name === "min" || p.name === "max")) {
-          const v = p.name === "min" ? colStats.data.min : colStats.data.max;
-          if (typeof v === "number" && next[p.name] !== v) {
-            next[p.name] = v;
-            changed = true;
-          } else if (typeof v === "string" && next[p.name] !== parseFloat(v)) {
-            next[p.name] = parseFloat(v);
-            changed = true;
-          }
-        }
-      }
-      return changed ? next : prev;
-    });
-  }, [colStats.data, columnParamName, op.id, op.params]);
 
   return (
     <div className="flex flex-col gap-4">

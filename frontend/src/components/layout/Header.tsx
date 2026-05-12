@@ -22,12 +22,12 @@ export function Header({ totalRows }: Props) {
   return (
     <header className="sticky top-0 z-50 flex items-center justify-between gap-4 px-6 py-3.5 bg-white/80 backdrop-blur-md border-b border-border">
       {isCascading && (
-        <div className="absolute bottom-[-1px] left-0 w-full h-[2px] overflow-hidden">
+        <div className="absolute -bottom-px left-0 w-full h-0.5 overflow-hidden">
           <div className="h-full bg-accent animate-progress-ind"></div>
         </div>
       )}
       <div className="flex items-center gap-2.5">
-        <div className="w-2.5 h-2.5 rounded-sm bg-accent" />
+        <div className="w-2.5 h-2.5 rounded-xs bg-accent" />
         <h1 className="text-[15px] font-semibold tracking-tight">Visual Notebook</h1>
       </div>
 

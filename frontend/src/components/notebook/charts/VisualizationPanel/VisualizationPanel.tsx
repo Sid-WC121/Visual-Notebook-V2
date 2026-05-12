@@ -1,126 +1,13 @@
-import { useDroppable } from "@dnd-kit/core";
-import clsx from "clsx";
 import { useEffect } from "react";
 import { useSchema } from "@/hooks/useSchema";
-import type { TableCellData } from "@/types/notebook";
-import { CHART_TYPES } from "@/constants/charts";
-import { type ChartSlot } from "@/types/charts";
+import type { TableCellData } from "@/types/notebook.types";
+import { CHART_TYPES } from "@/constants/charts.constants";
 import { useNotebookStore } from "@/store/notebook";
 import { useUIStore } from "@/store/ui";
-import { typeBadge } from "@/lib/format";
-import type { ColumnType, SchemaColumn } from "@/types/schema";
-import { useDraggable } from "@dnd-kit/core";
-import { X, ArrowDown } from "lucide-react";
+import type { ColumnType, SchemaColumn } from "@/types/schema.types";
 import { Button } from "@/components/ui/Button";
-
-const ICON_BG: Record<ColumnType, string> = {
-  numeric: "bg-indigo-50 text-indigo-700",
-  categorical: "bg-emerald-50 text-emerald-700",
-  temporal: "bg-amber-50 text-amber-700",
-  boolean: "bg-pink-50 text-pink-700",
-  other: "bg-panel3 text-textdim",
-};
-
-function InlineChip({
-  column,
-  cellId,
-  onAssign,
-}: {
-  column: SchemaColumn;
-  cellId: string;
-  onAssign?: () => void;
-}) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: `vp-chip:${cellId}:${column.name}`,
-    data: { kind: "column", column: column.name, type: column.type },
-  });
-
-  return (
-    <div
-      ref={setNodeRef}
-      {...listeners}
-      {...attributes}
-      onClick={onAssign}
-      className={clsx(
-        "inline-flex items-center gap-1.5 px-2 py-1",
-        "bg-panel border border-border rounded text-[11px] text-text font-mono",
-        "cursor-grab active:cursor-grabbing select-none",
-        "hover:bg-panel2 hover:border-border2 transition-colors",
-        isDragging && "opacity-40",
-      )}
-    >
-      <span
-        className={clsx(
-          "inline-flex items-center justify-center w-[16px] h-[16px]",
-          "rounded text-[9px] font-bold flex-shrink-0",
-          ICON_BG[column.type],
-        )}
-      >
-        {typeBadge(column.type)}
-      </span>
-      {column.name}
-    </div>
-  );
-}
-
-function Slot({ cellId, slot }: { cellId: string; slot: ChartSlot }) {
-  const slots = useUIStore((s) => s.slots);
-  const clearSlot = useUIStore((s) => s.clearSlot);
-  const vizCellId = useUIStore((s) => s.vizCellId);
-
-  const { setNodeRef, isOver, active } = useDroppable({
-    id: `vp-slot:${cellId}:${slot.name}`,
-    data: { kind: "vp-slot", cellId, slotName: slot.name, accepts: slot.accepts },
-  });
-
-  const draggedType = (active?.data.current as { type?: string } | undefined)?.type;
-  const incompatible =
-    isOver && !!draggedType && slot.accepts !== "any" && draggedType !== slot.accepts;
-
-  const filled = vizCellId === cellId ? slots[slot.name] : undefined;
-
-  return (
-    <div
-      ref={setNodeRef}
-      className={clsx(
-        "flex-1 min-w-[140px] rounded-lg border-2 p-3 transition-all duration-200",
-        filled
-          ? "bg-panel2 border-solid border-border2 shadow-sm"
-          : "bg-panel border-dashed border-border/60 hover:border-border2",
-        isOver && !incompatible && "border-accent bg-accent50 scale-[1.02]",
-        incompatible && "border-danger bg-red-50",
-      )}
-    >
-      <div className="text-[10px] uppercase tracking-[1px] text-textmute font-bold mb-2 flex items-center justify-between">
-        {slot.label}
-        {slot.accepts !== "any" && (
-          <span className="text-[9px] font-normal opacity-60">({slot.accepts})</span>
-        )}
-      </div>
-      {filled ? (
-        <div
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded
-                        text-[12px] text-text font-mono bg-panel border border-border shadow-sm animate-in fade-in zoom-in duration-200"
-        >
-          {filled.column}
-          <button
-            onClick={() => clearSlot(slot.name)}
-            className="inline-flex items-center justify-center w-4 h-4 ml-0.5
-                       rounded-full hover:bg-panel3 text-textmute hover:text-danger transition-colors"
-            aria-label="clear"
-          >
-            <X size={12} />
-          </button>
-        </div>
-      ) : (
-        <div className="flex flex-col items-center justify-center py-2 text-textmute/40">
-          <ArrowDown size={18} className="mb-1" />
-          <div className="text-[10px] italic">{incompatible ? "wrong type" : "Drop column"}</div>
-        </div>
-      )}
-    </div>
-  );
-}
+import { InlineChip } from "./InlineChip";
+import { Slot } from "./Slot";
 
 interface VisualizationPanelProps {
   cell: TableCellData;
@@ -150,7 +37,7 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
     const next: Record<string, number> = {};
     for (const e of active.extras) next[e.name] = e.default;
     setExtras(next);
-  }, [chartTypeId]);
+  }, [chartTypeId, active.extras, setExtras]);
 
   const mySlots = vizCellId === cell.id ? slots : {};
   const allFilled = active.slots.every((s) => mySlots[s.name]);
@@ -175,7 +62,6 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
   };
 
   const TYPE_ORDER: ColumnType[] = ["numeric", "temporal", "categorical", "boolean", "other"];
-  type ColumnType = "numeric" | "temporal" | "categorical" | "boolean" | "other";
   const grouped = new Map<ColumnType, SchemaColumn[]>();
   for (const col of schema?.columns ?? []) {
     const list = grouped.get(col.type as ColumnType) ?? [];
@@ -201,7 +87,7 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
       </div>
 
       <div className="flex gap-3">
-        <div className="flex-shrink-0 w-[180px]">
+        <div className="shrink-0 w-[180px]">
           <p className="text-[9px] uppercase tracking-[0.9px] text-textmute font-semibold mb-2">
             Colonne
           </p>
@@ -244,7 +130,7 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
                     onChange={(ev) => setExtra(e.name, Number(ev.target.value))}
                     className="bg-panel text-text border border-border rounded
                                text-[12px] px-2 py-1 w-20
-                               focus:outline-none focus:border-accent focus:shadow-glow"
+                               focus:outline-hidden focus:border-accent focus:shadow-glow"
                   />
                 </div>
               ))}

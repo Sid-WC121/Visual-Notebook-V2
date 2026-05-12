@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import * as React from "react";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,7 @@ export const TooltipContent = React.forwardRef<
     ref={ref}
     sideOffset={sideOffset}
     className={cn(
-      "z-[100] overflow-hidden rounded-md bg-text px-3 py-1.5 text-xs text-panel shadow-pop",
+      "z-100 overflow-hidden rounded-md bg-text px-3 py-1.5 text-xs text-panel shadow-pop",
       "animate-in fade-in zoom-in duration-200",
       className,
     )}

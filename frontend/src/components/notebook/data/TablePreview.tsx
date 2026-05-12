@@ -2,16 +2,10 @@ import clsx from "clsx";
 import { useState } from "react";
 import { usePreview } from "@/hooks/usePreview";
 import { useSchema } from "@/hooks/useSchema";
-import type { ColumnType } from "@/types/schema";
+import type { ColumnType } from "@/types/schema.types";
 import { formatCellValue, typeBadge } from "@/lib/format";
-
-const TYPE_BADGE_BG: Record<ColumnType, string> = {
-  numeric: "bg-indigo-50 text-indigo-700",
-  categorical: "bg-emerald-50 text-emerald-700",
-  temporal: "bg-amber-50 text-amber-700",
-  boolean: "bg-pink-50 text-pink-700",
-  other: "bg-panel3 text-textdim",
-};
+import { TYPE_BADGE_BG } from "@/constants/ui.constants";
+import { PageBtn } from "@/components/ui/PageBtn";
 
 const PAGE_SIZE = 50;
 
@@ -97,7 +91,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
         )}
       >
         <table className="w-full border-separate border-spacing-0 font-mono text-[12px]">
-          <thead className="sticky top-0 z-[1]">
+          <thead className="sticky top-0 z-1">
             <tr>
               {preview.columns.map((name) => {
                 const t = (typeByCol.get(name) ?? "other") as ColumnType;
@@ -112,7 +106,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                       <span
                         className={clsx(
                           "inline-flex items-center justify-center w-[18px] h-[18px]",
-                          "rounded text-[10px] font-bold",
+                          "rounded-sm text-[10px] font-bold",
                           TYPE_BADGE_BG[t],
                         )}
                       >
@@ -132,7 +126,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                 className={clsx(
                   "transition-colors",
                   ri % 2 === 1 && "bg-panel2",
-                  "hover:!bg-accent50",
+                  "hover:bg-accent50!",
                 )}
               >
                 {row.map((cell, ci) => {
@@ -199,32 +193,5 @@ export function TablePreview({ stateId }: TablePreviewProps) {
         </table>
       </div>
     </section>
-  );
-}
-
-interface PageBtnProps {
-  label: string;
-  title: string;
-  onClick: () => void;
-  disabled: boolean;
-}
-
-function PageBtn({ label, title, onClick, disabled }: PageBtnProps) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      aria-label={title}
-      className={clsx(
-        "w-7 h-7 inline-flex items-center justify-center rounded-md text-[14px]",
-        "border bg-panel transition-colors",
-        disabled
-          ? "text-textmute border-border opacity-40 cursor-not-allowed"
-          : "text-text border-border hover:bg-accent50 hover:border-accent hover:text-accent",
-      )}
-    >
-      {label}
-    </button>
   );
 }

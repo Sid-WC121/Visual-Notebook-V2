@@ -97,7 +97,7 @@ export function MultiSelect({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full px-2 py-1.5 text-[12px] bg-panel border border-border rounded
-                           focus:outline-none focus:border-accent"
+                           focus:outline-hidden focus:border-accent"
                 onClick={(e) => e.stopPropagation()}
               />
             </div>

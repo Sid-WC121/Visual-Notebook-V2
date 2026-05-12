@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { TableCellData } from "@/types/notebook";
+import type { TableCellData } from "@/types/notebook.types";
 import { useNotebookStore } from "@/store/notebook";
 import { useUIStore } from "@/store/ui";
 import { ManipulationPanel } from "@/components/notebook/data/ManipulationPanel";
@@ -50,7 +50,7 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
         >
           <div className="flex flex-col gap-1 min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase tracking-[1.4px] text-textmute font-semibold flex-shrink-0">
+              <span className="text-[10px] uppercase tracking-[1.4px] text-textmute font-semibold shrink-0">
                 {isRoot ? "Dataset" : "Table"}
               </span>
               <span className="text-[12px] text-textdim truncate max-w-[400px]">

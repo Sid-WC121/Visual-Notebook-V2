@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useOperations } from "@/hooks/useOperations";
-import type { OperationDef } from "@/types/operations";
-import type { TableCellData } from "@/types/notebook";
+import type { OperationDef } from "@/types/operations.types";
+import type { TableCellData } from "@/types/notebook.types";
 import { useNotebookStore } from "@/store/notebook";
 import { OpForm } from "@/components/notebook/data/OpForm";
 import {
@@ -77,7 +77,7 @@ export function ManipulationPanel({ cell, cellIndex, onClose }: ManipulationPane
             onClick={() => setSelectedOp(op)}
             className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border bg-panel text-left text-[12px] text-text font-medium hover:bg-panel2 hover:border-border2 transition-colors"
           >
-            <span className="text-accent w-6 flex-shrink-0 flex justify-center">
+            <span className="text-accent w-6 shrink-0 flex justify-center">
               {DATA_OP_ICONS[op.id] ?? <Package size={14} />}
             </span>
             {op.label}

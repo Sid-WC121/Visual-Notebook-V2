@@ -50,7 +50,7 @@ export function SchemaView({ payload }: { payload: Payload }) {
     <section className="bg-panel border border-border rounded-lg m-2 p-4 shadow-card">
       <header className="flex items-center justify-between gap-3 flex-wrap mb-4">
         <h3 className="flex items-center gap-2.5 text-[15px] font-semibold text-text">
-          <span className="w-2 h-2 rounded-sm bg-accent" />
+          <span className="w-2 h-2 rounded-xs bg-accent" />
           Schema
           <span className="text-[12px] text-textmute font-normal font-mono">
             {payload.columns.length} column{payload.columns.length === 1 ? "" : "s"}
@@ -88,23 +88,23 @@ export function SchemaView({ payload }: { payload: Payload }) {
               <span
                 className="font-mono text-[10px] px-2 py-0.5 rounded
                                bg-indigo-50 border border-indigo-100 text-indigo-700
-                               whitespace-nowrap flex-shrink-0"
+                               whitespace-nowrap shrink-0"
               >
                 {c.dtype}
               </span>
             </div>
             <div className="flex gap-1.5 flex-wrap font-mono text-[10px]">
               {c.min !== undefined && c.max !== undefined && c.min !== "" && (
-                <span className="px-1.5 py-0.5 bg-panel2 border border-border rounded text-textdim">
+                <span className="px-1.5 py-0.5 bg-panel2 border border-border rounded-sm text-textdim">
                   {c.min} → {c.max}
                 </span>
               )}
               {c.nulls !== undefined && c.nulls > 0 ? (
-                <span className="px-1.5 py-0.5 bg-red-50 border border-red-200 rounded text-red-700">
+                <span className="px-1.5 py-0.5 bg-red-50 border border-red-200 rounded-sm text-red-700">
                   {c.nulls.toLocaleString()} null{c.nulls === 1 ? "" : "s"}
                 </span>
               ) : (
-                <span className="px-1.5 py-0.5 bg-emerald-50 border border-emerald-200 rounded text-emerald-700">
+                <span className="px-1.5 py-0.5 bg-emerald-50 border border-emerald-200 rounded-sm text-emerald-700">
                   complete
                 </span>
               )}

@@ -1,7 +1,8 @@
+import { FILTER_HINTS } from "@/constants/charts.constants";
 import ReactECharts from "echarts-for-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChartCellData } from "@/types/notebook";
-import type { MapPayload } from "@/types/execution";
+import type { ChartCellData } from "@/types/notebook.types";
+import type { MapPayload } from "@/types/execution.types";
 import { useNotebookStore } from "@/store/notebook";
 import { MapCanvas } from "@/components/notebook/charts/MapCanvas";
 import { ChartHeader } from "@/components/notebook/charts/ChartHeader";
@@ -54,7 +55,7 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [timelineRange]);
+  }, [timelineRange, applyFilter, cell.opId, filtering]);
 
   const spec = buildInteractiveSpec(cell.opId, cell.spec);
 
@@ -150,14 +151,7 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
 }
 
 function FilterInstruction({ opId }: { opId: string }) {
-  const hints: Record<string, string> = {
-    viz_histogram: "Click on a bar to filter by that bin.",
-    viz_bar_topn: "Click on a bar to filter by that category.",
-    viz_scatter: "Use the rectangle or lasso tool (top right toolbox) to select points and filter.",
-    viz_timeline: "Use the slider to select a range, then click Apply.",
-    viz_heatmap: "Click on a cell to filter by that combination of values.",
-  };
-  const hint = hints[opId];
+  const hint = FILTER_HINTS[opId];
   if (!hint) return null;
-  return <p className="text-[11px] text-textmute italic">{hint}</p>;
+  return <span className="text-[11px] text-textmute">{hint}</span>;
 }

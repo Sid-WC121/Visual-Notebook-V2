@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { http } from "@/api/client";
-import { UploadResponse } from "@/types/session";
+import { UploadResponse } from "@/types/session.types";
 import { K } from "@/hooks/keys";
 
 export function useUpload() {

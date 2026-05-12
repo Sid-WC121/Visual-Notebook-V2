@@ -21,7 +21,7 @@ export function ErrorToast() {
                    bg-red-50 border border-red-200 border-l-[3px] border-l-danger
                    text-red-700 font-mono text-[12px]"
       >
-        <AlertCircle size={16} className="text-danger flex-shrink-0" />
+        <AlertCircle size={16} className="text-danger shrink-0" />
         <span className="flex-1 min-w-0">
           <span className="font-semibold">Error:</span> {error}
         </span>
@@ -30,7 +30,7 @@ export function ErrorToast() {
           size="sm"
           onClick={() => setError(null)}
           aria-label="Close"
-          className="flex-shrink-0 px-1 text-red-600 hover:bg-red-100 hover:text-red-800 border-none"
+          className="shrink-0 px-1 text-red-600 hover:bg-red-100 hover:text-red-800 border-none"
         >
           <X size={16} />
         </Button>

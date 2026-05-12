@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { ExecuteResponse } from "@/types/execution";
+import type { ExecuteResponse } from "@/types/execution.types";
 
 export const http = axios.create({
   baseURL: "/api",

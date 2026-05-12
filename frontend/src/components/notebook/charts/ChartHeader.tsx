@@ -21,7 +21,7 @@ export function ChartHeader({
     <header className="flex items-start justify-between gap-3 px-3.5 py-2.5 bg-panel2 border-b border-border">
       <div className="flex flex-col gap-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] uppercase tracking-[1.4px] text-accent font-semibold flex-shrink-0">
+          <span className="text-[10px] uppercase tracking-[1.4px] text-accent font-semibold shrink-0">
             ▦ Chart
           </span>
           <span className="text-[12px] text-textdim">{chartTitle}</span>

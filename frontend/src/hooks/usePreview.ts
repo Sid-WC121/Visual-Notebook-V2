@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { http } from "@/api/client";
-import { PreviewResponse } from "@/types/data";
+import { PreviewResponse } from "@/types/data.types";
 import { K } from "@/hooks/keys";
 
 export function usePreview(stateId: string, n = 50, offset = 0) {

@@ -1,4 +1,4 @@
-import { SchemaColumn } from "@/types/schema";
+import { SchemaColumn } from "@/types/schema.types";
 
 export type ExecuteKind = "data" | "viz" | "view";
 

@@ -1,7 +1,13 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { branchOp, executeFromState } from "@/api/client";
-import type { CellData, CellMeta, ChartCellData, OpStep, TableCellData } from "@/types/notebook";
+import type {
+  CellData,
+  CellMeta,
+  ChartCellData,
+  OpStep,
+  TableCellData,
+} from "@/types/notebook.types";
 
 interface CascadeOptions {
   meta?: CellMeta;
