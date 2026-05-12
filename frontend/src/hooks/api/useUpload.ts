@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { uploadFile } from "@/api";
+import { uploadFile } from "@/services/api";
 import { K } from "@/constants/keys";
 
 export function useUpload() {

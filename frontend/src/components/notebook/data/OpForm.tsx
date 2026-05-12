@@ -1,4 +1,4 @@
-import { useSchema } from "@/hooks/useSchema";
+import { useSchema } from "@/hooks/api/useSchema";
 import { useOpForm } from "@/hooks/useOpForm";
 import type { OperationDef } from "@/types/operations";
 import { Field } from "@/components/ui/Field";

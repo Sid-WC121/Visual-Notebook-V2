@@ -1,4 +1,4 @@
-import { branchOp, executeFromState } from "@/api";
+import { branchOp, executeFromState } from "@/services/api";
 import type { CellData, CellMeta, ChartCellData, OpStep, TableCellData } from "@/types/notebook";
 
 export interface CascadeOptions {
@@ -50,7 +50,8 @@ export async function applyChainAndCascade(
   let prevTableStateId = inserted.stateId;
   let prevTableLineage = inserted.lineage;
 
-  for (let i = sliceAt; i < currentCells.length; i++) {
+  let i = sliceAt;
+  while (i < currentCells.length) {
     const old = currentCells[i];
 
     if (old.type === "table") {
@@ -80,25 +81,46 @@ export async function applyChainAndCascade(
       newCells.push(updated);
       prevTableStateId = updated.stateId;
       prevTableLineage = updated.lineage;
+      i++;
     } else {
-      if (!old.opId || !old.opParams) break;
-      const r = await executeFromState(old.opId, old.opParams, prevTableStateId);
-      if (r.kind !== "viz" || !r.spec) {
-        throw new Error(`Could not re-render chart '${old.opId}'.`);
+      // Find a block of consecutive charts to parallelize
+      const chartBlock: ChartCellData[] = [];
+      let j = i;
+      while (j < currentCells.length && currentCells[j].type === "chart") {
+        chartBlock.push(currentCells[j] as ChartCellData);
+        j++;
       }
 
-      const ownStep = old.lineage[old.lineage.length - 1] ?? "";
-      const updated: ChartCellData = {
-        id: old.id,
-        type: "chart",
-        opId: old.opId,
-        opParams: old.opParams,
-        spec: r.spec,
-        sourceStateId: prevTableStateId,
-        lineage: [...prevTableLineage, ownStep],
-        timelineRange: old.timelineRange,
-      };
-      newCells.push(updated);
+      if (chartBlock.length === 0) {
+        i++;
+        continue;
+      }
+
+      const results = await Promise.all(
+        chartBlock.map((c) => executeFromState(c.opId!, c.opParams!, prevTableStateId)),
+      );
+
+      results.forEach((r, idx) => {
+        const original = chartBlock[idx];
+        if (r.kind !== "viz" || !r.spec) {
+          throw new Error(`Could not re-render chart '${original.opId}'.`);
+        }
+
+        const ownStep = original.lineage[original.lineage.length - 1] ?? "";
+        const updated: ChartCellData = {
+          id: original.id,
+          type: "chart",
+          opId: original.opId!,
+          opParams: original.opParams!,
+          spec: r.spec,
+          sourceStateId: prevTableStateId,
+          lineage: [...prevTableLineage, ownStep],
+          timelineRange: original.timelineRange,
+        };
+        newCells.push(updated);
+      });
+
+      i = j;
     }
   }
 

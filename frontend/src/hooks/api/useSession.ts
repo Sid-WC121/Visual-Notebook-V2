@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchSession } from "@/api";
+import { fetchSession } from "@/services/api";
 import { K } from "@/constants/keys";
 
 export function useSession() {

@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { useGenericUpload } from "@/hooks/useNotebookIO";
+import { useGenericUpload } from "@/hooks/api/useNotebookIO";
 
 export function useFileDrop() {
   const upload = useGenericUpload();

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { useColumnStats } from "@/hooks/useColumnStats";
+import { useColumnStats } from "@/hooks/api/useColumnStats";
 import type { OperationDef } from "@/types/operations";
 
 export function useOpForm(op: OperationDef, stateId: string) {

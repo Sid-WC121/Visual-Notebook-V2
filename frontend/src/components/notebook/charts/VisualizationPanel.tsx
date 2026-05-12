@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useSchema } from "@/hooks/useSchema";
+import { useSchema } from "@/hooks/api/useSchema";
 import { CHART_TYPES } from "@/constants/charts";
 import { useNotebookStore } from "@/store/notebook";
 import { useVizStore } from "@/store/viz";

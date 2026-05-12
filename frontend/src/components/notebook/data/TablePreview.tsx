@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { useState } from "react";
-import { usePreview } from "@/hooks/usePreview";
-import { useSchema } from "@/hooks/useSchema";
+import { usePreview } from "@/hooks/api/usePreview";
+import { useSchema } from "@/hooks/api/useSchema";
 import type { ColumnType } from "@/types/schema";
 import { formatCellValue } from "@/utils/format";
 import { TYPE_BADGE_BG, TYPE_ICONS } from "@/constants/ui";

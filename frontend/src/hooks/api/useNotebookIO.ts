@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { exportNotebook, importNotebook, uploadFile } from "@/api";
+import { exportNotebook, importNotebook, uploadFile } from "@/services/api";
 import { useNotebookStore } from "@/store/notebook";
 import { useErrorStore } from "@/store/error";
 import { K } from "@/constants/keys";
@@ -46,7 +46,8 @@ export function useNotebookExport() {
 export function useBatchExportCSV() {
   const setError = useErrorStore((s) => s.setError);
   return useMutation({
-    mutationFn: (stateIds: string[]) => import("@/api").then((api) => api.exportAllCSVs(stateIds)),
+    mutationFn: (stateIds: string[]) =>
+      import("@/services/api").then((api) => api.exportAllCSVs(stateIds)),
     onSuccess: (blob) => {
       if (blob.size === 0) return;
       const url = window.URL.createObjectURL(blob);

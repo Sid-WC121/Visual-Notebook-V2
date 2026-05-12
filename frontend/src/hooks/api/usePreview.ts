@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchPreview } from "@/api";
+import { fetchPreview } from "@/services/api";
 import { K } from "@/constants/keys";
 
 export function usePreview(stateId: string, n = 50, offset = 0) {

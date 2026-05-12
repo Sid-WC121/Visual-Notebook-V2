@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useOperations } from "@/hooks/useOperations";
+import { useOperations } from "@/hooks/api/useOperations";
 import type { OperationDef } from "@/types/operations";
 import { useNotebookStore } from "@/store/notebook";
 import { OpForm } from "@/components/notebook/data/OpForm";

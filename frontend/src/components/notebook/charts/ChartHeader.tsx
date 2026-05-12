@@ -39,7 +39,7 @@ export function ChartHeader({
     if (el) {
       el.scrollLeft = el.scrollWidth;
       const timer = setTimeout(checkScroll, 0);
-      el.addEventListener("scroll", checkScroll);
+      el.addEventListener("scroll", checkScroll, { passive: true });
       window.addEventListener("resize", checkScroll);
       return () => {
         clearTimeout(timer);
@@ -49,12 +49,12 @@ export function ChartHeader({
     }
   }, [lineage]);
 
-  const maskClass = React.useMemo(() => {
+  const maskClass = (() => {
     if (overflow.left && overflow.right) return "mask-fade-both";
     if (overflow.left) return "mask-fade-left";
     if (overflow.right) return "mask-fade-right";
     return "";
-  }, [overflow]);
+  })();
 
   return (
     <header className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-panel2 border-b border-border h-[52px]">

@@ -1,10 +1,10 @@
-import { useReset } from "@/hooks/useReset";
-import { useSession } from "@/hooks/useSession";
+import { useReset } from "@/hooks/api/useReset";
+import { useSession } from "@/hooks/api/useSession";
 import { formatNumber } from "@/utils/format";
 import { useNotebookStore } from "@/store/notebook";
 import { Download, Upload, Save } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { useNotebookExport, useBatchExportCSV } from "@/hooks/useNotebookIO";
+import { useNotebookExport, useBatchExportCSV } from "@/hooks/api/useNotebookIO";
 
 export interface HeaderProps {
   totalRows?: number;

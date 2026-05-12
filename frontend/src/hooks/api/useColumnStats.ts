@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchColumnStats } from "@/api";
+import { fetchColumnStats } from "@/services/api";
 import { K } from "@/constants/keys";
 
 export function useColumnStats(column: string | null, stateId?: string, enabled = true) {

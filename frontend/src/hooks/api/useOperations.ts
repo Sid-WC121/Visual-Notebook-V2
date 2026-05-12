@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchOperations } from "@/api";
+import { fetchOperations } from "@/services/api";
 import { K } from "@/constants/keys";
 
 export function useOperations() {

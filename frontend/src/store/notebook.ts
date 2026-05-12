@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { executeFromState } from "@/api";
+import { executeFromState } from "@/services/api";
 import { applyChainAndCascade, type CascadeOptions } from "@/services/cascade";
 import type {
   CellData,

@@ -1,6 +1,6 @@
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
-import { useHistory } from "@/hooks/useHistory";
-import { useSession } from "@/hooks/useSession";
+import { useHistory } from "@/hooks/api/useHistory";
+import { useSession } from "@/hooks/api/useSession";
 import { ErrorToast } from "@/components/ui/ErrorToast";
 import { Header } from "@/components/layout/Header";
 import { NotebookPage } from "@/components/notebook/NotebookPage";
