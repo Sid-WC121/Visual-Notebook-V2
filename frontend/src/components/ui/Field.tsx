@@ -1,6 +1,7 @@
 import type { ColumnType } from "@/types/schema";
 import type { ParamSpec } from "@/types/operations";
 import { MultiSelect } from "@/components/ui/MultiSelect";
+import { Label } from "@/components/ui/Label";
 
 const inputCls =
   "bg-panel border border-border rounded-md text-[13px] px-2.5 py-2 w-full " +
@@ -15,11 +16,7 @@ export interface FieldProps {
 }
 
 export function Field({ spec, value, onChange, schema, colStats }: FieldProps) {
-  const label = (
-    <label className="text-[10px] uppercase tracking-[0.9px] text-textdim font-semibold">
-      {spec.label}
-    </label>
-  );
+  const label = <Label size="sm">{spec.label}</Label>;
 
   if (
     spec.kind === "column" ||

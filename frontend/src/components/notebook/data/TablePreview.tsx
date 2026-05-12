@@ -6,6 +6,7 @@ import type { ColumnType } from "@/types/schema";
 import { formatCellValue, typeBadge } from "@/lib/format";
 import { TYPE_BADGE_BG } from "@/constants/ui";
 import { PageBtn } from "@/components/ui/PageBtn";
+import { Label } from "@/components/ui/Label";
 
 const PAGE_SIZE = 50;
 
@@ -45,10 +46,9 @@ export function TablePreview({ stateId }: TablePreviewProps) {
         className="flex items-center justify-between gap-3 px-3.5 py-2.5
                          bg-panel2 border-b border-border flex-wrap"
       >
-        <h3 className="text-[11px] uppercase tracking-[1.4px] text-textmute font-semibold">
-          Preview
-        </h3>
-
+       <Label variant="mute" tracking="wider" size="sm">
+         Preview
+       </Label>
         <div className="flex items-center gap-3 ml-auto">
           <div className="font-mono text-[11px] text-textdim">
             rows <b className="text-text font-semibold">{(start + 1).toLocaleString()}</b>

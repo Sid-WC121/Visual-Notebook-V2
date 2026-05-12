@@ -6,8 +6,9 @@ import { useNotebookStore } from "@/store/notebook";
 import { useUIStore } from "@/store/ui";
 import type { ColumnType, SchemaColumn } from "@/types/schema";
 import { Button } from "@/components/ui/Button";
-import { InlineChip } from "../../ui/InlineChip";
-import { Slot } from "../../ui/Slot";
+import { InlineChip } from "@/components/ui/InlineChip";
+import { Slot } from "@/components/ui/Slot";
+import { Label } from "@/components/ui/Label";
 
 interface VisualizationPanelProps {
   cell: TableCellData;
@@ -88,9 +89,9 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
 
       <div className="flex gap-3">
         <div className="shrink-0 w-45">
-          <p className="text-[9px] uppercase tracking-[0.9px] text-textmute font-semibold mb-2">
+          <Label variant="mute" className="mb-2">
             Colonne
-          </p>
+          </Label>
           <div className="flex flex-col gap-1">
             {TYPE_ORDER.map((type) => {
               const cols = grouped.get(type) ?? [];
@@ -118,9 +119,7 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
             <div className="flex gap-2 items-end flex-wrap">
               {active.extras.map((e) => (
                 <div key={e.name} className="flex flex-col gap-1">
-                  <label className="text-[9px] uppercase tracking-[0.9px] text-textdim font-semibold">
-                    {e.label}
-                  </label>
+                  <Label className="mb-1">{e.label}</Label>
                   <input
                     type="number"
                     value={(extras[e.name] as number) ?? e.default}
