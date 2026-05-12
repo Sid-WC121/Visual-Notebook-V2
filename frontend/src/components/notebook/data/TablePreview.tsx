@@ -7,6 +7,7 @@ import { formatCellValue, typeBadge } from "@/lib/format";
 import { TYPE_BADGE_BG } from "@/constants/ui";
 import { PageBtn } from "@/components/ui/PageBtn";
 import { Label } from "@/components/ui/Label";
+import { SimpleTooltip } from "@/components/ui/Tooltip";
 
 const PAGE_SIZE = 50;
 
@@ -61,25 +62,33 @@ export function TablePreview({ stateId }: TablePreviewProps) {
           </div>
 
           <div className="flex items-center gap-0.5">
-            <PageBtn label="«" title="First" onClick={() => setOffset(0)} disabled={!hasPrev} />
-            <PageBtn
-              label="‹"
-              title="Previous"
-              onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-              disabled={!hasPrev}
-            />
-            <PageBtn
-              label="›"
-              title="Next"
-              onClick={() => setOffset(offset + PAGE_SIZE)}
-              disabled={!hasNext}
-            />
-            <PageBtn
-              label="»"
-              title="Last"
-              onClick={() => setOffset(lastPageOffset)}
-              disabled={!hasNext}
-            />
+            <SimpleTooltip content="First page">
+              <PageBtn label="«" title="First" onClick={() => setOffset(0)} disabled={!hasPrev} />
+            </SimpleTooltip>
+            <SimpleTooltip content="Previous page">
+              <PageBtn
+                label="‹"
+                title="Previous"
+                onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+                disabled={!hasPrev}
+              />
+            </SimpleTooltip>
+            <SimpleTooltip content="Next page">
+              <PageBtn
+                label="›"
+                title="Next"
+                onClick={() => setOffset(offset + PAGE_SIZE)}
+                disabled={!hasNext}
+              />
+            </SimpleTooltip>
+            <SimpleTooltip content="Last page">
+              <PageBtn
+                label="»"
+                title="Last"
+                onClick={() => setOffset(lastPageOffset)}
+                disabled={!hasNext}
+              />
+            </SimpleTooltip>
           </div>
         </div>
       </header>

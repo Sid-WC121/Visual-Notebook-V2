@@ -8,6 +8,7 @@ import { VisualizationPanel } from "@/components/notebook/charts/VisualizationPa
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Label } from "@/components/ui/Label";
+import { SimpleTooltip } from "@/components/ui/Tooltip";
 import { X, LayoutGrid, BarChart3 } from "lucide-react";
 
 type PanelMode = "none" | "manipulation" | "visualization";
@@ -73,24 +74,26 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
             <span className="font-mono text-[11px] text-textdim">
               {cell.rowCount.toLocaleString()} rows
             </span>
-            <a
-              href={`/api/export?state_id=${cell.stateId}`}
-              download
-              title="Export as CSV"
-              className="text-[11px] text-textmute hover:text-text transition-colors px-1"
-            >
-              ↓ CSV
-            </a>
-            {!isRoot && (
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={() => truncateFrom(cellIndex)}
-                title="Delete this cell and all cells below"
-                className="px-1 border-none"
+            <SimpleTooltip content="Export this state as CSV">
+              <a
+                href={`/api/export?state_id=${cell.stateId}`}
+                download
+                className="text-[11px] text-textmute hover:text-text transition-colors px-1"
               >
-                <X size={14} />
-              </Button>
+                ↓ CSV
+              </a>
+            </SimpleTooltip>
+            {!isRoot && (
+              <SimpleTooltip content="Delete this cell and all cells below">
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => truncateFrom(cellIndex)}
+                  className="px-1 border-none"
+                >
+                  <X size={14} />
+                </Button>
+              </SimpleTooltip>
             )}
           </div>
         </header>
