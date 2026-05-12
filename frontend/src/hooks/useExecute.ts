@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { http } from "@/api/client";
-import { ExecuteResponse } from "@/types/execution.types";
+import { ExecuteResponse } from "@/types/execution";
 
 export function useExecuteFrom() {
   return useMutation({

@@ -7,7 +7,7 @@ import { Header } from "@/components/layout/Header";
 import { NotebookPage } from "@/components/notebook/NotebookPage";
 import { UploadPanel } from "@/components/notebook/data/UploadPanel";
 import { useNotebookStore } from "@/store/notebook";
-import { useDragAndDrop } from "@/hooks/ui/useDragAndDrop";
+import { useDragAndDrop } from "@/hooks/useDragAndDrop";
 
 export default function App() {
   const { data: session } = useSession();

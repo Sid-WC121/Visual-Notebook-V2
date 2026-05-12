@@ -1,7 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
 import clsx from "clsx";
 import { X, ArrowDown } from "lucide-react";
-import type { ChartSlot } from "@/types/charts.types";
+import type { ChartSlot } from "@/types/charts";
 import { useUIStore } from "@/store/ui";
 
 interface SlotProps {
@@ -29,7 +29,7 @@ export function Slot({ cellId, slot }: SlotProps) {
     <div
       ref={setNodeRef}
       className={clsx(
-        "flex-1 min-w-[140px] rounded-lg border-2 p-3 transition-all duration-200",
+        "flex-1 min-w-35 rounded-lg border-2 p-3 transition-all duration-200",
         filled
           ? "bg-panel2 border-solid border-border2 shadow-xs"
           : "bg-panel border-dashed border-border/60 hover:border-border2",

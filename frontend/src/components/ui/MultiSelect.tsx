@@ -56,7 +56,7 @@ export function MultiSelect({
         <div
           onClick={() => setIsOpen(!isOpen)}
           className={cn(
-            "min-h-[38px] w-full px-2 py-1.5 bg-panel border border-border rounded-md cursor-pointer",
+            "min-h-9.5 w-full px-2 py-1.5 bg-panel border border-border rounded-md cursor-pointer",
             "flex flex-wrap gap-1.5 items-center",
             "focus-within:border-accent focus-within:shadow-glow transition-all",
             isOpen && "border-accent shadow-glow",
@@ -87,7 +87,7 @@ export function MultiSelect({
         {isOpen && (
           <div
             className="absolute z-50 w-full mt-1 bg-panel border border-border rounded-md shadow-pop 
-                        max-h-[240px] flex flex-col overflow-hidden"
+                        max-h-60 flex flex-col overflow-hidden"
           >
             <div className="p-2 border-b border-border bg-panel2">
               <input

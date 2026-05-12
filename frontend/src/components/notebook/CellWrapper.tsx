@@ -1,4 +1,4 @@
-import type { CellData } from "@/types/notebook.types";
+import type { CellData } from "@/types/notebook";
 import { ChartCellView } from "@/components/notebook/cells/ChartCellView";
 import { TableCellView } from "@/components/notebook/cells/TableCellView";
 

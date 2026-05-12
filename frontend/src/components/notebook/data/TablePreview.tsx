@@ -2,9 +2,9 @@ import clsx from "clsx";
 import { useState } from "react";
 import { usePreview } from "@/hooks/usePreview";
 import { useSchema } from "@/hooks/useSchema";
-import type { ColumnType } from "@/types/schema.types";
+import type { ColumnType } from "@/types/schema";
 import { formatCellValue, typeBadge } from "@/lib/format";
-import { TYPE_BADGE_BG } from "@/constants/ui.constants";
+import { TYPE_BADGE_BG } from "@/constants/ui";
 import { PageBtn } from "@/components/ui/PageBtn";
 
 const PAGE_SIZE = 50;
@@ -86,7 +86,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
 
       <div
         className={clsx(
-          "max-h-[400px] overflow-auto bg-panel transition-opacity",
+          "max-h-100 overflow-auto bg-panel transition-opacity",
           isFetching && "opacity-70",
         )}
       >
@@ -105,7 +105,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                     <span className="inline-flex items-center gap-1.5">
                       <span
                         className={clsx(
-                          "inline-flex items-center justify-center w-[18px] h-[18px]",
+                          "inline-flex items-center justify-center w-4.5 h-4.5",
                           "rounded-sm text-[10px] font-bold",
                           TYPE_BADGE_BG[t],
                         )}
@@ -136,7 +136,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                       <td
                         key={ci}
                         className="px-3 py-1.5 border-b border-border
-                                     text-textmute italic max-w-[260px] truncate"
+                                     text-textmute italic max-w-65 truncate"
                       >
                         null
                       </td>
@@ -147,7 +147,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                       <td
                         key={ci}
                         className="px-3 py-1.5 border-b border-border
-                                     text-text text-right max-w-[260px] truncate"
+                                     text-text text-right max-w-65 truncate"
                       >
                         {formatCellValue(cell)}
                       </td>
@@ -159,7 +159,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                       <td
                         key={ci}
                         className={clsx(
-                          "px-3 py-1.5 border-b border-border max-w-[260px] truncate",
+                          "px-3 py-1.5 border-b border-border max-w-65 truncate",
                           truthy ? "text-emerald-700" : "text-pink-700",
                         )}
                       >
@@ -171,7 +171,7 @@ export function TablePreview({ stateId }: TablePreviewProps) {
                     <td
                       key={ci}
                       className="px-3 py-1.5 border-b border-border
-                                   text-text max-w-[260px] truncate"
+                                   text-text max-w-65 truncate"
                     >
                       {formatCellValue(cell)}
                     </td>

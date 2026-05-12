@@ -1,5 +1,5 @@
 import { CircleMarker, MapContainer, TileLayer, useMap } from "react-leaflet";
-import type { MapPayload } from "@/types/execution.types";
+import type { MapPayload } from "@/types/execution";
 
 interface Props {
   payload: MapPayload;

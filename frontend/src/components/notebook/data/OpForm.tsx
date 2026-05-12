@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useColumnStats } from "@/hooks/useColumnStats";
 import { useSchema } from "@/hooks/useSchema";
-import type { OperationDef } from "@/types/operations.types";
+import type { OperationDef } from "@/types/operations";
 import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { ChevronLeft } from "lucide-react";

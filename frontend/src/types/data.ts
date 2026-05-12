@@ -1,4 +1,4 @@
-import { ColumnType } from "@/types/schema.types";
+import { ColumnType } from "@/types/schema";
 
 export interface PreviewResponse {
   columns: string[];

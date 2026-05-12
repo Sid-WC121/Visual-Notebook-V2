@@ -1,4 +1,4 @@
-import type { ColumnType } from "@/types/schema.types";
+import type { ColumnType } from "@/types/schema";
 
 export const TYPE_BADGE_BG: Record<ColumnType, string> = {
   numeric: "bg-indigo-50 text-indigo-700",

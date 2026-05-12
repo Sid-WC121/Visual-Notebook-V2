@@ -27,7 +27,7 @@ export function UploadPanel() {
   );
 
   return (
-    <div className="mx-auto max-w-[680px] mt-20 px-6">
+    <div className="mx-auto max-w-170 mt-20 px-6">
       <div
         className={clsx(
           "relative flex flex-col items-center justify-center text-center",

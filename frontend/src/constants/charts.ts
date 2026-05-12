@@ -1,4 +1,4 @@
-import { ChartType } from "@/types/charts.types";
+import { ChartType } from "@/types/charts";
 import { BarChart3, BarChartHorizontal, ScatterChart, LineChart, Grid3X3, Map } from "lucide-react";
 import React from "react";
 

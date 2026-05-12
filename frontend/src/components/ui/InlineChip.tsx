@@ -1,8 +1,8 @@
 import clsx from "clsx";
 import { useDraggable } from "@dnd-kit/core";
 import { typeBadge } from "@/lib/format";
-import type { SchemaColumn } from "@/types/schema.types";
-import { TYPE_BADGE_BG } from "@/constants/ui.constants";
+import type { SchemaColumn } from "@/types/schema";
+import { TYPE_BADGE_BG } from "@/constants/ui";
 
 interface InlineChipProps {
   column: SchemaColumn;
@@ -32,7 +32,7 @@ export function InlineChip({ column, cellId, onAssign }: InlineChipProps) {
     >
       <span
         className={clsx(
-          "inline-flex items-center justify-center w-[16px] h-[16px]",
+          "inline-flex items-center justify-center w-4 h-4",
           "rounded-sm text-[9px] font-bold shrink-0",
           TYPE_BADGE_BG[column.type],
         )}

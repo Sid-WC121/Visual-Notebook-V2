@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import { useSchema } from "@/hooks/useSchema";
-import type { TableCellData } from "@/types/notebook.types";
-import { CHART_TYPES } from "@/constants/charts.constants";
+import type { TableCellData } from "@/types/notebook";
+import { CHART_TYPES } from "@/constants/charts";
 import { useNotebookStore } from "@/store/notebook";
 import { useUIStore } from "@/store/ui";
-import type { ColumnType, SchemaColumn } from "@/types/schema.types";
+import type { ColumnType, SchemaColumn } from "@/types/schema";
 import { Button } from "@/components/ui/Button";
-import { InlineChip } from "./InlineChip";
-import { Slot } from "./Slot";
+import { InlineChip } from "../../ui/InlineChip";
+import { Slot } from "../../ui/Slot";
 
 interface VisualizationPanelProps {
   cell: TableCellData;
@@ -87,7 +87,7 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
       </div>
 
       <div className="flex gap-3">
-        <div className="shrink-0 w-[180px]">
+        <div className="shrink-0 w-45">
           <p className="text-[9px] uppercase tracking-[0.9px] text-textmute font-semibold mb-2">
             Colonne
           </p>

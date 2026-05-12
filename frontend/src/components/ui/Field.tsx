@@ -1,5 +1,5 @@
-import type { ColumnType } from "@/types/schema.types";
-import type { ParamSpec } from "@/types/operations.types";
+import type { ColumnType } from "@/types/schema";
+import type { ParamSpec } from "@/types/operations";
 import { MultiSelect } from "@/components/ui/MultiSelect";
 
 const inputCls =

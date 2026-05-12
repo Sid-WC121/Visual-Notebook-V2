@@ -1,8 +1,8 @@
-import { FILTER_HINTS } from "@/constants/charts.constants";
+import { FILTER_HINTS } from "@/constants/charts";
 import ReactECharts from "echarts-for-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChartCellData } from "@/types/notebook.types";
-import type { MapPayload } from "@/types/execution.types";
+import type { ChartCellData } from "@/types/notebook";
+import type { MapPayload } from "@/types/execution";
 import { useNotebookStore } from "@/store/notebook";
 import { MapCanvas } from "@/components/notebook/charts/MapCanvas";
 import { ChartHeader } from "@/components/notebook/charts/ChartHeader";

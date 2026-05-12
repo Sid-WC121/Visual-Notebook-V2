@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { http } from "@/api/client";
-import { SessionInfo } from "@/types/session.types";
+import { SessionInfo } from "@/types/session";
 import { K } from "@/hooks/keys";
 
 export function useSession() {
