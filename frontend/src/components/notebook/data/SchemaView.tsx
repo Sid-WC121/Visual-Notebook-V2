@@ -100,11 +100,11 @@ export function SchemaView({ payload }: { payload: Payload }) {
                 </span>
               )}
               {c.nulls !== undefined && c.nulls > 0 ? (
-                <span className="px-1.5 py-0.5 bg-red-50 border border-red-200 rounded-sm text-red-700">
+                <span className="px-1.5 py-0.5 bg-danger/5 border border-danger/20 rounded-sm text-danger">
                   {c.nulls.toLocaleString()} null{c.nulls === 1 ? "" : "s"}
                 </span>
               ) : (
-                <span className="px-1.5 py-0.5 bg-emerald-50 border border-emerald-200 rounded-sm text-emerald-700">
+                <span className="px-1.5 py-0.5 bg-success/5 border border-success/20 rounded-sm text-success">
                   complete
                 </span>
               )}

@@ -137,7 +137,7 @@ export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPa
             </div>
           )}
 
-          {cascadeError && <p className="text-[11px] text-red-600">{cascadeError}</p>}
+          {cascadeError && <p className="text-[11px] text-danger">{cascadeError}</p>}
 
           <Button
             onClick={onGenerate}

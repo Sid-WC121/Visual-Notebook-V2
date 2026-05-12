@@ -101,7 +101,7 @@ export function OpForm({ op, stateId, onBack, onApply, isPending, error }: OpFor
           ))}
         </div>
       )}
-      {error && <p className="text-[11px] text-red-600">{error}</p>}
+      {error && <p className="text-[11px] text-danger">{error}</p>}
 
       <Button
         onClick={() => onApply(values)}

@@ -22,9 +22,9 @@
   --font-sans: -apple-system, system-ui, Segoe UI, Roboto, sans-serif;
   --font-mono: ui-monospace, SF Mono, Menlo, monospace;
 
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --shadow-pop: 0 8px 24px rgba(15, 23, 42, 0.1), 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow-glow: 0 0 0 3px rgba(79, 70, 229, 0.18);
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --shadow-pop: 0 8px 24px rgba(15, 23, 42, 0.12), 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-glow: 0 0 0 3px rgba(79, 70, 229, 0.15);
 
   --animate-progress-ind: progress-ind 1.5s infinite linear;
 
@@ -44,7 +44,7 @@
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+    border-color: var(--color-border);
   }
 }
 
@@ -57,42 +57,44 @@
     padding: 0;
   }
   body {
-    background: #fafafa;
-    color: #0f172a;
+    background: var(--color-bg);
+    color: var(--color-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #fafafa;
+    background: var(--color-bg);
   }
   ::-webkit-scrollbar-thumb {
-    background: #d1d5db;
+    background: var(--color-border2);
     border-radius: 4px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #9ca3af;
+    background: var(--color-textmute);
   }
 
   .leaflet-container {
-    background: #f3f4f6;
-    font-family: -apple-system, system-ui, sans-serif;
+    background: var(--color-panel2);
+    font-family: inherit;
   }
   .leaflet-control-attribution {
-    background: rgba(255, 255, 255, 0.85) !important;
-    color: #64748b !important;
+    background: rgba(255, 255, 255, 0.8) !important;
+    color: var(--color-textdim) !important;
   }
   .leaflet-control-attribution a {
-    color: #4f46e5 !important;
+    color: var(--color-accent) !important;
   }
   .leaflet-bar a {
-    background: #ffffff !important;
-    color: #0f172a !important;
-    border-color: #e5e7eb !important;
+    background: var(--color-panel) !important;
+    color: var(--color-text) !important;
+    border-color: var(--color-border) !important;
   }
   .leaflet-bar a:hover {
-    background: #f3f4f6 !important;
+    background: var(--color-panel2) !important;
   }
 }

@@ -73,7 +73,7 @@ export default function App() {
 
   return (
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd}>
-      <div className="h-screen flex flex-col bg-slate-50">
+      <div className="h-screen flex flex-col bg-bg">
         <Header totalRows={totalRows} />
         <ErrorToast />
         <main className="flex-1 overflow-y-auto overflow-x-hidden">

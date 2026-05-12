@@ -127,7 +127,7 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
 
       <div className="relative">
         {filtering && (
-          <div className="absolute inset-0 bg-white/50 z-10 flex items-center justify-center">
+          <div className="absolute inset-0 bg-panel/50 z-10 flex items-center justify-center">
             <span className="text-[12px] text-accent font-medium">Applying filter…</span>
           </div>
         )}

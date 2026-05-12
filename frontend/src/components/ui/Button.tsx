@@ -10,11 +10,11 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "primary", size = "md", isLoading, children, ...props }, ref) => {
     const variants = {
-      primary: "bg-accent text-white border-accent hover:bg-indigo-700 hover:border-indigo-700",
+      primary: "bg-accent text-white border-accent hover:opacity-90",
       secondary: "bg-panel border-border text-text hover:bg-panel2 hover:border-border2",
       outline: "bg-transparent border-border text-text hover:bg-panel hover:border-border2",
       ghost: "bg-transparent border-transparent text-textdim hover:text-text hover:bg-panel",
-      danger: "bg-transparent border-transparent text-textmute hover:text-red-600",
+      danger: "bg-transparent border-transparent text-textmute hover:text-danger hover:bg-danger/5",
     };
 
     const sizes = {
