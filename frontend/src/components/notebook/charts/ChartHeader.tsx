@@ -1,13 +1,9 @@
 import { SimpleTooltip } from "@/components/ui/Tooltip";
 import { Label } from "@/components/ui/Label";
-import { Badge } from "@/components/ui/Badge";
-import { BarChart3, Download, X, ChevronRight } from "lucide-react";
-import React from "react";
-import { cn } from "@/utils/cn";
-import { useScrollSync } from "@/hooks/useScrollSync";
+import { BarChart3, Download, X } from "lucide-react";
+import { LineageTrail } from "@/components/notebook/LineageTrail";
 
 export interface ChartHeaderProps {
-  chartTitle: string;
   lineage: string[];
   filtering: boolean;
   filterHint: string | null;
@@ -22,9 +18,6 @@ export function ChartHeader({
   onExportPng,
   onTruncate,
 }: ChartHeaderProps) {
-  const scrollRef = React.useRef<HTMLDivElement>(null);
-  const { maskClass } = useScrollSync(scrollRef, [lineage]);
-
   return (
     <header className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-panel2 border-b border-border h-13">
       <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -37,28 +30,7 @@ export function ChartHeader({
           <BarChart3 size={14} /> Chart
         </Label>
         <div className="w-px h-3 bg-border shrink-0" />
-        <div className="relative flex-1 min-w-0 h-full flex items-center">
-          <div
-            ref={scrollRef}
-            className={cn(
-              "flex items-center gap-1 overflow-x-auto no-scrollbar transition-[mask-image]",
-              maskClass,
-            )}
-          >
-            <div className="flex items-center gap-1 shrink-0 pl-1">
-              {lineage.map((step, i) => (
-                <React.Fragment key={i}>
-                  {i > 0 && <ChevronRight size={10} className="text-textmute shrink-0" />}
-                  <SimpleTooltip content={step}>
-                    <Badge variant="indigo" className="cursor-default whitespace-nowrap">
-                      {step}
-                    </Badge>
-                  </SimpleTooltip>
-                </React.Fragment>
-              ))}
-            </div>
-          </div>
-        </div>
+        <LineageTrail lineage={lineage} />
       </div>
       <div className="flex items-center gap-3 ml-auto shrink-0">
         {filtering && (

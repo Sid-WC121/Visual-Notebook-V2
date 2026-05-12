@@ -62,7 +62,6 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
     <div className="flex flex-col">
       <div className="bg-panel border border-border rounded-lg shadow-card overflow-hidden">
         <ChartHeader
-          chartTitle={chartTitle}
           lineage={cell.lineage}
           filtering={filtering}
           filterHint={filterHint}

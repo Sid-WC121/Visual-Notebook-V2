@@ -17,7 +17,12 @@ export function groupColumnsByType(columns: SchemaColumn[]): Map<ColumnType, Sch
   return grouped;
 }
 
-export function useVisualizationPanel(cellId: string, stateId: string, cellIndex: number, onClose: () => void) {
+export function useVisualizationPanel(
+  cellId: string,
+  stateId: string,
+  cellIndex: number,
+  onClose: () => void,
+) {
   const chartTypeId = useVizStore((s) => s.chartTypeId);
   const setChartTypeId = useVizStore((s) => s.setChartTypeId);
   const slots = useVizStore((s) => s.slots);
@@ -30,10 +35,13 @@ export function useVisualizationPanel(cellId: string, stateId: string, cellIndex
   const appendChartCell = useNotebookStore((s) => s.appendChartCell);
   const isCascading = useNotebookStore((s) => s.isCascading);
   const cascadeError = useNotebookStore((s) => s.cascadeError);
-  
+
   const { data: schema } = useSchema(stateId);
 
-  const active = useMemo(() => CHART_TYPES.find((c) => c.id === chartTypeId) ?? CHART_TYPES[0], [chartTypeId]);
+  const active = useMemo(
+    () => CHART_TYPES.find((c) => c.id === chartTypeId) ?? CHART_TYPES[0],
+    [chartTypeId],
+  );
 
   useEffect(() => {
     if (active.extras.length === 0) return;
@@ -42,8 +50,11 @@ export function useVisualizationPanel(cellId: string, stateId: string, cellIndex
     setExtras(next);
   }, [chartTypeId, active.extras, setExtras]);
 
-  const mySlots = useMemo(() => vizCellId === cellId ? slots : {}, [vizCellId, cellId, slots]);
-  const allFilled = useMemo(() => active.slots.every((s) => mySlots[s.name]), [active.slots, mySlots]);
+  const mySlots = useMemo(() => (vizCellId === cellId ? slots : {}), [vizCellId, cellId, slots]);
+  const allFilled = useMemo(
+    () => active.slots.every((s) => mySlots[s.name]),
+    [active.slots, mySlots],
+  );
 
   const onGenerate = useCallback(async () => {
     if (!allFilled) return;
@@ -55,16 +66,22 @@ export function useVisualizationPanel(cellId: string, stateId: string, cellIndex
     if (!useNotebookStore.getState().cascadeError) onClose();
   }, [allFilled, active, mySlots, extras, appendChartCell, cellIndex, onClose]);
 
-  const makeAssignHandler = useCallback((col: SchemaColumn) => () => {
-    const firstEmpty = active.slots.find((s) => {
-      const alreadyFilled = !!mySlots[s.name];
-      const compatible = s.accepts === "any" || s.accepts === col.type;
-      return !alreadyFilled && compatible;
-    });
-    if (firstEmpty) setSlot(firstEmpty.name, col.name, col.type);
-  }, [active.slots, mySlots, setSlot]);
+  const makeAssignHandler = useCallback(
+    (col: SchemaColumn) => () => {
+      const firstEmpty = active.slots.find((s) => {
+        const alreadyFilled = !!mySlots[s.name];
+        const compatible = s.accepts === "any" || s.accepts === col.type;
+        return !alreadyFilled && compatible;
+      });
+      if (firstEmpty) setSlot(firstEmpty.name, col.name, col.type);
+    },
+    [active.slots, mySlots, setSlot],
+  );
 
-  const groupedColumns = useMemo(() => groupColumnsByType(schema?.columns ?? []), [schema?.columns]);
+  const groupedColumns = useMemo(
+    () => groupColumnsByType(schema?.columns ?? []),
+    [schema?.columns],
+  );
 
   return {
     chartTypeId,

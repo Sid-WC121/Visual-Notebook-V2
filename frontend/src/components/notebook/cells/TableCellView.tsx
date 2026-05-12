@@ -1,14 +1,11 @@
 import { useNotebookStore } from "@/store/notebook";
 import { TablePreview } from "@/components/notebook/data/TablePreview";
 import { CellActionArea } from "@/components/notebook/CellActionArea";
-import { Badge } from "@/components/ui/Badge";
 import { Label } from "@/components/ui/Label";
 import { SimpleTooltip } from "@/components/ui/Tooltip";
-import { X, Download, Database, Table, ChevronRight } from "lucide-react";
-import { cn } from "@/utils/cn";
+import { X, Download, Database, Table } from "lucide-react";
 import type { TableCellData } from "@/types/notebook";
-import React from "react";
-import { useScrollSync } from "@/hooks/useScrollSync";
+import { LineageTrail } from "@/components/notebook/LineageTrail";
 
 export interface TableCellViewProps {
   cell: TableCellData;
@@ -18,8 +15,6 @@ export interface TableCellViewProps {
 
 export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
   const truncateFrom = useNotebookStore((s) => s.truncateFrom);
-  const scrollRef = React.useRef<HTMLDivElement>(null);
-  const { maskClass } = useScrollSync(scrollRef, [cell.lineage]);
 
   return (
     <div className="flex flex-col">
@@ -36,28 +31,7 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
               {isRoot ? "Dataset" : "Table"}
             </Label>
             <div className="w-px h-3 bg-border shrink-0" />
-            <div className="relative flex-1 min-w-0 h-full flex items-center">
-              <div
-                ref={scrollRef}
-                className={cn(
-                  "flex items-center gap-1 overflow-x-auto no-scrollbar transition-[mask-image]",
-                  maskClass,
-                )}
-              >
-                <div className="flex items-center gap-1 shrink-0 pl-1">
-                  {cell.lineage.map((step, i) => (
-                    <React.Fragment key={i}>
-                      {i > 0 && <ChevronRight size={10} className="text-textmute shrink-0" />}
-                      <SimpleTooltip content={step}>
-                        <Badge variant="indigo" className="cursor-default whitespace-nowrap">
-                          {step}
-                        </Badge>
-                      </SimpleTooltip>
-                    </React.Fragment>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <LineageTrail lineage={cell.lineage} />
           </div>
           <div className="flex items-center gap-3 ml-auto shrink-0">
             <span className="font-mono text-[11px] text-textdim whitespace-nowrap">

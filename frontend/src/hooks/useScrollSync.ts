@@ -1,10 +1,10 @@
 import React from "react";
 import { useGlobalResize } from "@/hooks/useGlobalResize";
 
-export function useScrollSync(ref: React.RefObject<HTMLDivElement>, deps: React.DependencyList) {
+export function useScrollSync(ref: React.RefObject<HTMLDivElement>, watch: unknown) {
   const [overflow, setOverflow] = React.useState({ left: false, right: false });
 
-  const checkScroll = () => {
+  const checkScroll = React.useCallback(() => {
     const el = ref.current;
     if (el) {
       setOverflow({
@@ -12,7 +12,7 @@ export function useScrollSync(ref: React.RefObject<HTMLDivElement>, deps: React.
         right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
       });
     }
-  };
+  }, [ref]);
 
   useGlobalResize(checkScroll);
 
@@ -27,7 +27,7 @@ export function useScrollSync(ref: React.RefObject<HTMLDivElement>, deps: React.
         el.removeEventListener("scroll", checkScroll);
       };
     }
-  }, deps);
+  }, [ref, checkScroll, watch]);
 
   const maskClass = React.useMemo(() => {
     if (overflow.left && overflow.right) return "mask-fade-both";
