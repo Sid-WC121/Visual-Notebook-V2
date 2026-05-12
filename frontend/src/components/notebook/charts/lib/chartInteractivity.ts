@@ -1,7 +1,4 @@
-export interface FilterOp {
-  op_id: string;
-  params: Record<string, unknown>;
-}
+import type { FilterOp } from "@/types/charts";
 
 export function buildInteractiveSpec(opId: string, spec: Record<string, unknown>) {
   if (opId === "viz_scatter") {

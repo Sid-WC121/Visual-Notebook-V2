@@ -1,30 +1,18 @@
 import clsx from "clsx";
-import { useCallback, useRef, useState } from "react";
-import { useUpload } from "@/hooks/useUpload";
+import { useFileDrop } from "@/hooks/useFileDrop";
+import { Badge } from "@/components/ui/Badge";
 
 export function UploadPanel() {
-  const upload = useUpload();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
-
-  const onSelect = useCallback(
-    (file: File | null) => {
-      if (!file) return;
-      upload.mutate(file);
-    },
-    [upload],
-  );
-
-  const onDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      setIsDragging(false);
-      const f = e.dataTransfer.files?.[0];
-      if (f) onSelect(f);
-    },
-    [onSelect],
-  );
+  const {
+    upload,
+    inputRef,
+    isDragging,
+    onSelect,
+    onDrop,
+    onDragEnter,
+    onDragOver,
+    onDragLeave,
+  } = useFileDrop();
 
   return (
     <div className="mx-auto max-w-170 mt-20 px-6">
@@ -36,15 +24,9 @@ export function UploadPanel() {
           isDragging ? "border-accent bg-accent50" : "border-border2 hover:border-accent",
         )}
         onClick={() => inputRef.current?.click()}
-        onDragEnter={(e) => {
-          e.preventDefault();
-          setIsDragging(true);
-        }}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setIsDragging(true);
-        }}
-        onDragLeave={() => setIsDragging(false)}
+        onDragEnter={onDragEnter}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
         <div
@@ -59,13 +41,9 @@ export function UploadPanel() {
         <p className="text-sm text-textdim mb-5">or click anywhere in this area to browse</p>
         <div className="inline-flex gap-2 flex-wrap justify-center">
           {[".csv", ".tsv", ".parquet"].map((ext) => (
-            <span
-              key={ext}
-              className="font-mono text-[11px] tracking-wide px-2.5 py-1 rounded-full
-                         bg-panel2 border border-border text-textdim"
-            >
+            <Badge key={ext} variant="muted">
               {ext}
-            </span>
+            </Badge>
           ))}
         </div>
 

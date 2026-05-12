@@ -1,12 +1,6 @@
-import type { CellData } from "@/types/notebook";
 import { ChartCellView } from "@/components/notebook/cells/ChartCellView";
 import { TableCellView } from "@/components/notebook/cells/TableCellView";
-
-export interface CellWrapperProps {
-  cell: CellData;
-  index: number;
-  total: number;
-}
+import type { CellWrapperProps } from "@/types/props";
 
 export function CellWrapper({ cell, index }: CellWrapperProps) {
   if (cell.type === "table") {

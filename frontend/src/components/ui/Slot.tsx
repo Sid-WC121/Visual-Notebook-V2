@@ -1,13 +1,8 @@
 import { useDroppable } from "@dnd-kit/core";
 import clsx from "clsx";
 import { X, ArrowDown } from "lucide-react";
-import type { ChartSlot } from "@/types/charts";
 import { useUIStore } from "@/store/ui";
-
-interface SlotProps {
-  cellId: string;
-  slot: ChartSlot;
-}
+import type { SlotProps } from "@/types/ui";
 
 export function Slot({ cellId, slot }: SlotProps) {
   const slots = useUIStore((s) => s.slots);

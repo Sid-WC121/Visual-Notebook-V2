@@ -1,13 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { cn } from "@/lib/utils";
-
-interface MultiSelectProps {
-  options: string[];
-  selected: string[];
-  onChange: (values: string[]) => void;
-  placeholder?: string;
-  label?: string;
-}
+import { cn } from "@/utils/utils";
+import type { MultiSelectProps } from "@/types/ui";
 
 export function MultiSelect({
   options,

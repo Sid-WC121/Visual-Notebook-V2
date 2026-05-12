@@ -9,12 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { InlineChip } from "@/components/ui/InlineChip";
 import { Slot } from "@/components/ui/Slot";
 import { Label } from "@/components/ui/Label";
-
-interface VisualizationPanelProps {
-  cell: TableCellData;
-  cellIndex: number;
-  onClose: () => void;
-}
+import type { VisualizationPanelProps } from "@/types/props";
 
 export function VisualizationPanel({ cell, cellIndex, onClose }: VisualizationPanelProps) {
   const chartTypeId = useUIStore((s) => s.chartTypeId);

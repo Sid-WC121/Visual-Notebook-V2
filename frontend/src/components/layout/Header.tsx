@@ -1,15 +1,12 @@
 import { useReset } from "@/hooks/useReset";
 import { useSession } from "@/hooks/useSession";
-import { formatNumber } from "@/lib/format";
+import { formatNumber } from "@/utils/format";
 import { useNotebookStore } from "@/store/notebook";
 import { Download, Upload } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import type { HeaderProps } from "@/types/props";
 
-interface Props {
-  totalRows?: number;
-}
-
-export function Header({ totalRows }: Props) {
+export function Header({ totalRows }: HeaderProps) {
   const { data: session } = useSession();
   const reset = useReset();
   const hasData = !!session?.has_data;

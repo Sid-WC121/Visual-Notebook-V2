@@ -1,13 +1,5 @@
 import clsx from "clsx";
-import type { ReactNode } from "react";
-
-interface LabelProps {
-  children: ReactNode;
-  variant?: "dim" | "mute" | "accent";
-  size?: "xs" | "sm";
-  className?: string;
-  tracking?: "normal" | "wide" | "wider";
-}
+import type { LabelProps } from "@/types/ui";
 
 export function Label({
   children,

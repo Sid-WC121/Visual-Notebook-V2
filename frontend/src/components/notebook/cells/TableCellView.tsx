@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { TableCellData } from "@/types/notebook";
 import { useNotebookStore } from "@/store/notebook";
 import { useUIStore } from "@/store/ui";
 import { ManipulationPanel } from "@/components/notebook/data/ManipulationPanel";
@@ -10,14 +9,9 @@ import { Badge } from "@/components/ui/Badge";
 import { Label } from "@/components/ui/Label";
 import { SimpleTooltip } from "@/components/ui/Tooltip";
 import { X, LayoutGrid, BarChart3 } from "lucide-react";
+import type { TableCellViewProps } from "@/types/props";
 
 type PanelMode = "none" | "manipulation" | "visualization";
-
-interface TableCellViewProps {
-  cell: TableCellData;
-  cellIndex: number;
-  isRoot: boolean;
-}
 
 export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
   const [panel, setPanel] = useState<PanelMode>("none");

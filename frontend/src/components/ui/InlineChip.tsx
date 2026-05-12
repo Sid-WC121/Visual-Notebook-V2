@@ -1,14 +1,8 @@
 import clsx from "clsx";
 import { useDraggable } from "@dnd-kit/core";
 import { typeBadge } from "@/lib/format";
-import type { SchemaColumn } from "@/types/schema";
 import { TYPE_BADGE_BG } from "@/constants/ui";
-
-interface InlineChipProps {
-  column: SchemaColumn;
-  cellId: string;
-  onAssign?: () => void;
-}
+import type { InlineChipProps } from "@/types/ui";
 
 export function InlineChip({ column, cellId, onAssign }: InlineChipProps) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({

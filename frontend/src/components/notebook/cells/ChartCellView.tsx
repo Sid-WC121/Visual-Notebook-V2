@@ -1,61 +1,24 @@
 import { FILTER_HINTS } from "@/constants/charts";
 import ReactECharts from "echarts-for-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChartCellData } from "@/types/notebook";
+import { useRef } from "react";
 import type { MapPayload } from "@/types/execution";
+import type { ChartCellViewProps } from "@/types/props";
 import { useNotebookStore } from "@/store/notebook";
+import { useChartFiltering } from "@/hooks/useChartFiltering";
 import { MapCanvas } from "@/components/notebook/charts/MapCanvas";
 import { ChartHeader } from "@/components/notebook/charts/ChartHeader";
 import { EChartsWrapper } from "@/components/notebook/charts/EChartsWrapper";
 import {
-  FilterOp,
   buildInteractiveSpec,
   buildEventHandlers,
 } from "@/components/notebook/charts/lib/chartInteractivity";
 
-interface ChartCellViewProps {
-  cell: ChartCellData;
-  cellIndex: number;
-}
-
 export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
   const echartsRef = useRef<ReactECharts>(null);
-  const applyChainAfterChart = useNotebookStore((s) => s.applyChainAfterChart);
-  const isCascading = useNotebookStore((s) => s.isCascading);
   const truncateFrom = useNotebookStore((s) => s.truncateFrom);
-  const [filterHint, setFilterHint] = useState<string | null>(null);
-  const [timelineRange, setTimelineRange] = useState<{
-    min: string;
-    max: string;
-    xCol: string;
-  } | null>(null);
 
-  const applyFilter = useCallback(
-    async (ops: FilterOp[]) => {
-      setFilterHint(null);
-      await applyChainAfterChart(cellIndex, cell.id, ops);
-    },
-    [applyChainAfterChart, cellIndex, cell.id],
-  );
-
-  const filtering = isCascading;
-
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    if (cell.opId !== "viz_timeline" || !timelineRange || filtering) return;
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      applyFilter([
-        {
-          op_id: "filter_range",
-          params: { column: timelineRange.xCol, min: timelineRange.min, max: timelineRange.max },
-        },
-      ]);
-    }, 700);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [timelineRange, applyFilter, cell.opId, filtering]);
+  const { filterHint, setFilterHint, timelineRange, setTimelineRange, applyFilter, filtering } =
+    useChartFiltering(cell.id, cellIndex, cell.opId, cell.spec);
 
   const spec = buildInteractiveSpec(cell.opId, cell.spec);
 

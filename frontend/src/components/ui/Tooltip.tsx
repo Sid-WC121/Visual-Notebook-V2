@@ -1,7 +1,8 @@
 /* eslint-disable react-refresh/only-export-components */
 import * as React from "react";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
-import { cn } from "@/lib/utils";
+import { cn } from "@/utils/utils";
+import type { SimpleTooltipProps } from "@/types/ui";
 
 export const TooltipProvider = TooltipPrimitive.Provider;
 
@@ -25,12 +26,6 @@ export const TooltipContent = React.forwardRef<
   />
 ));
 TooltipContent.displayName = TooltipPrimitive.Content.displayName;
-
-interface SimpleTooltipProps {
-  content: React.ReactNode;
-  children: React.ReactNode;
-  side?: "top" | "right" | "bottom" | "left";
-}
 
 export function SimpleTooltip({ content, children, side = "top" }: SimpleTooltipProps) {
   return (

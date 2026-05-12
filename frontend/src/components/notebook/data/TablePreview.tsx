@@ -3,17 +3,14 @@ import { useState } from "react";
 import { usePreview } from "@/hooks/usePreview";
 import { useSchema } from "@/hooks/useSchema";
 import type { ColumnType } from "@/types/schema";
-import { formatCellValue, typeBadge } from "@/lib/format";
+import { formatCellValue, typeBadge } from "@/utils/format";
 import { TYPE_BADGE_BG } from "@/constants/ui";
 import { Button } from "@/components/ui/Button";
 import { Label } from "@/components/ui/Label";
 import { SimpleTooltip } from "@/components/ui/Tooltip";
+import type { TablePreviewProps } from "@/types/props";
 
 const PAGE_SIZE = 50;
-
-interface TablePreviewProps {
-  stateId: string;
-}
 
 export function TablePreview({ stateId }: TablePreviewProps) {
   const [offset, setOffset] = useState(0);

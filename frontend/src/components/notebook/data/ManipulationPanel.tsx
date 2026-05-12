@@ -4,43 +4,9 @@ import type { OperationDef } from "@/types/operations";
 import type { TableCellData } from "@/types/notebook";
 import { useNotebookStore } from "@/store/notebook";
 import { OpForm } from "@/components/notebook/data/OpForm";
-import {
-  ArrowUpDown,
-  ChevronUp,
-  Trash2,
-  Type,
-  Filter,
-  ListFilter,
-  BetweenHorizontalEnd,
-  Search,
-  Ban,
-  CircleDot,
-  Eraser,
-  Package,
-  Table,
-} from "lucide-react";
-
-const DATA_OP_ICONS: Record<string, React.ReactNode> = {
-  sort_by: <ArrowUpDown size={14} />,
-  keep_top_n: <ChevronUp size={14} />,
-  drop_column: <Trash2 size={14} />,
-  rename_column: <Type size={14} />,
-  filter_range: <BetweenHorizontalEnd size={14} />,
-  filter_equals: <Filter size={14} />,
-  filter_in_values: <ListFilter size={14} />,
-  filter_text_contains: <Search size={14} />,
-  filter_not_null: <CircleDot size={14} />,
-  filter_null: <Ban size={14} />,
-  drop_rows_any_null: <Eraser size={14} />,
-  keep_rows_any_null: <Table size={14} />,
-  group_by: <Package size={14} />,
-};
-
-interface ManipulationPanelProps {
-  cell: TableCellData;
-  cellIndex: number;
-  onClose: () => void;
-}
+import { DATA_OP_ICONS } from "@/constants/operations";
+import { Package } from "lucide-react";
+import type { ManipulationPanelProps } from "@/types/props";
 
 export function ManipulationPanel({ cell, cellIndex, onClose }: ManipulationPanelProps) {
   const [selectedOp, setSelectedOp] = useState<OperationDef | null>(null);

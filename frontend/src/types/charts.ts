@@ -1,5 +1,10 @@
 import { ReactNode } from "react";
 
+export interface FilterOp {
+  op_id: string;
+  params: Record<string, unknown>;
+}
+
 export interface ChartSlot {
   name: string;
   label: string;

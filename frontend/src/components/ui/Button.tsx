@@ -1,11 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
-
-export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary" | "outline" | "ghost" | "danger" | "pagination";
-  size?: "sm" | "md" | "lg" | "icon" | "square";
-  isLoading?: boolean;
-}
+import type { ButtonProps } from "@/types/ui";
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "primary", size = "md", isLoading, children, ...props }, ref) => {
@@ -15,7 +10,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       outline: "bg-transparent border-border text-text hover:bg-panel hover:border-border2",
       ghost: "bg-transparent border-transparent text-textdim hover:text-text hover:bg-panel",
       danger: "bg-transparent border-transparent text-textmute hover:text-danger hover:bg-danger/5",
-      pagination: "bg-panel border-border text-text hover:bg-accent50 hover:border-accent hover:text-accent",
+      pagination:
+        "bg-panel border-border text-text hover:bg-accent50 hover:border-accent hover:text-accent",
     };
 
     const sizes = {

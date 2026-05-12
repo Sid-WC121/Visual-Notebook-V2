@@ -1,17 +1,13 @@
 import { CircleMarker, MapContainer, TileLayer, useMap } from "react-leaflet";
-import type { MapPayload } from "@/types/execution";
+import type { MapCanvasProps, RecenterProps } from "@/types/props";
 
-interface Props {
-  payload: MapPayload;
-}
-
-function Recenter({ center }: { center: [number, number] }) {
+function Recenter({ center }: RecenterProps) {
   const map = useMap();
   map.setView(center, map.getZoom(), { animate: true });
   return null;
 }
 
-export function MapCanvas({ payload }: Props) {
+export function MapCanvas({ payload }: MapCanvasProps) {
   if (payload.error) {
     return (
       <section

@@ -1,36 +1,8 @@
 import clsx from "clsx";
+import { TYPE_BORDER, TYPE_DOT } from "@/constants/ui";
+import type { ViewPayload } from "@/types/execution";
 
-interface SchemaColumn {
-  name: string;
-  type: string;
-  dtype: string;
-  nulls?: number;
-  min?: string;
-  max?: string;
-}
-
-interface Payload {
-  kind: "schema";
-  columns: SchemaColumn[];
-}
-
-const TYPE_BORDER: Record<string, string> = {
-  numeric: "border-l-indigo-500",
-  categorical: "border-l-emerald-500",
-  temporal: "border-l-amber-500",
-  boolean: "border-l-pink-500",
-  other: "border-l-slate-300",
-};
-
-const TYPE_DOT: Record<string, string> = {
-  numeric: "bg-indigo-500",
-  categorical: "bg-emerald-500",
-  temporal: "bg-amber-500",
-  boolean: "bg-pink-500",
-  other: "bg-slate-300",
-};
-
-export function SchemaView({ payload }: { payload: Payload }) {
+export function SchemaView({ payload }: { payload: Extract<ViewPayload, { kind: "schema" }> }) {
   const counts = payload.columns.reduce<Record<string, number>>((acc, c) => {
     acc[c.type] = (acc[c.type] ?? 0) + 1;
     return acc;

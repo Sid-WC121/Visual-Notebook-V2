@@ -1,11 +1,5 @@
 import clsx from "clsx";
-import type { ReactNode } from "react";
-
-interface BadgeProps {
-  children: ReactNode;
-  variant?: "muted" | "accent" | "danger" | "success" | "indigo";
-  className?: string;
-}
+import type { BadgeProps } from "@/types/ui";
 
 export function Badge({ children, variant = "muted", className }: BadgeProps) {
   const variants = {

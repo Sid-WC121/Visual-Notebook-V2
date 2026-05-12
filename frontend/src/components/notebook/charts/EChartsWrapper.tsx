@@ -1,11 +1,5 @@
 import ReactECharts from "echarts-for-react";
-import { RefObject } from "react";
-
-interface EChartsWrapperProps {
-  spec: Record<string, unknown>;
-  onEvents: Record<string, (params: unknown) => void>;
-  echartsRef: RefObject<ReactECharts>;
-}
+import type { EChartsWrapperProps } from "@/types/props";
 
 export function EChartsWrapper({ spec, onEvents, echartsRef }: EChartsWrapperProps) {
   return (

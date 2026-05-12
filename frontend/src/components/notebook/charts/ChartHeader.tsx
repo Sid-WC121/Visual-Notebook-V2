@@ -1,13 +1,7 @@
 import { SimpleTooltip } from "@/components/ui/Tooltip";
-
-interface ChartHeaderProps {
-  chartTitle: string;
-  lineage: string[];
-  filtering: boolean;
-  filterHint: string | null;
-  onExportPng: () => void;
-  onTruncate: () => void;
-}
+import { Label } from "@/components/ui/Label";
+import { Badge } from "@/components/ui/Badge";
+import type { ChartHeaderProps } from "@/types/props";
 
 export function ChartHeader({
   chartTitle,
@@ -21,21 +15,17 @@ export function ChartHeader({
     <header className="flex items-start justify-between gap-3 px-3.5 py-2.5 bg-panel2 border-b border-border">
       <div className="flex flex-col gap-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] uppercase tracking-[1.4px] text-accent font-semibold shrink-0">
+          <Label variant="accent" size="sm" tracking="wider" className="shrink-0">
             ▦ Chart
-          </span>
+          </Label>
           <span className="text-[12px] text-textdim">{chartTitle}</span>
         </div>
         {lineage.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {lineage.map((step, i) => (
-              <span
-                key={i}
-                className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px]
-                             bg-indigo-50 text-indigo-700 font-mono border border-indigo-100"
-              >
+              <Badge key={i} variant="indigo">
                 {step}
-              </span>
+              </Badge>
             ))}
           </div>
         )}
