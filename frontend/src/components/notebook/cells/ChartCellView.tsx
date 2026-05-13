@@ -9,7 +9,7 @@ import { useChartEvents } from "@/hooks/useChartEvents";
 import { MapCanvas } from "@/components/notebook/charts/MapCanvas";
 import { ChartHeader } from "@/components/notebook/charts/ChartHeader";
 import { EChartsWrapper } from "@/components/notebook/charts/EChartsWrapper";
-import { CellActionArea } from "@/components/notebook/CellActionArea";
+import { CellActionArea } from "@/components/notebook/cells/CellActionArea";
 import { buildInteractiveSpec } from "@/utils/charts";
 
 export interface ChartCellViewProps {

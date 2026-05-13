@@ -1,11 +1,11 @@
 import { useNotebookStore } from "@/store/notebook";
 import { TablePreview } from "@/components/notebook/data/TablePreview";
-import { CellActionArea } from "@/components/notebook/CellActionArea";
+import { CellActionArea } from "@/components/notebook/cells/CellActionArea";
 import { Label } from "@/components/ui/Label";
 import { SimpleTooltip } from "@/components/ui/Tooltip";
 import { X, Download, Database, Table } from "lucide-react";
 import type { TableCellData } from "@/types/notebook";
-import { LineageTrail } from "@/components/notebook/LineageTrail";
+import { LineageTrail } from "@/components/ui/LineageTrail";
 
 export interface TableCellViewProps {
   cell: TableCellData;

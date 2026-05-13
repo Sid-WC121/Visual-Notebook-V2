@@ -1,7 +1,7 @@
 import { SimpleTooltip } from "@/components/ui/Tooltip";
 import { Label } from "@/components/ui/Label";
 import { BarChart3, Download, X } from "lucide-react";
-import { LineageTrail } from "@/components/notebook/LineageTrail";
+import { LineageTrail } from "@/components/ui/LineageTrail";
 
 export interface ChartHeaderProps {
   lineage: string[];

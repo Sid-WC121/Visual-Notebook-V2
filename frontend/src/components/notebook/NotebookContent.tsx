@@ -1,4 +1,4 @@
-import { CellWrapper } from "@/components/notebook/CellWrapper";
+import { CellWrapper } from "@/components/notebook/cells/CellWrapper";
 import type { CellData } from "@/types/notebook";
 
 export interface NotebookContentProps {
