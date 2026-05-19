@@ -21,12 +21,16 @@ from visual_notebook.api.schemas import (
     ExecuteResponse,
     GotoRequest,
     HistoryResponse,
+    JoinCompatRequest,
+    JoinCompatResponse,
     MultiExportRequest,
     NotebookExportRequest,
     NotebookImportResponse,
     OperationsCatalog,
     PreviewResponse,
     SchemaResponse,
+    SecondaryDatasetList,
+    SecondaryPreviewResponse,
     SessionInfo,
     UploadResponse,
 )
@@ -231,6 +235,88 @@ def export(
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )
+
+
+# ---------- Secondary datasets & joins ----------
+
+
+@router.get("/secondary", response_model=SecondaryDatasetList)
+def list_secondary(sess: Session = Depends(get_session)) -> SecondaryDatasetList:
+    return SecondaryDatasetList(datasets=sess.controller.secondary_list_payload())
+
+
+@router.post("/secondary/upload", response_model=SecondaryPreviewResponse)
+async def upload_secondary(
+    file: UploadFile = File(...),
+    sess: Session = Depends(get_session),
+) -> SecondaryPreviewResponse:
+    if not sess.controller.has_data:
+        raise HTTPException(
+            status_code=400,
+            detail="Load a primary dataset first before adding a secondary one.",
+        )
+    content = await file.read()
+    try:
+        ds = sess.controller.load_secondary(file.filename or "secondary", content)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    preview = ds.preview_payload(n=25)
+    return SecondaryPreviewResponse(
+        name=ds.name,
+        rows=ds.row_count(),
+        columns=ds.schema_payload(),  # type: ignore[arg-type]
+        sample_columns=preview["columns"],
+        sample_rows=preview["rows"],
+    )
+
+
+@router.get("/secondary/preview", response_model=SecondaryPreviewResponse)
+def preview_secondary(
+    name: str,
+    sess: Session = Depends(get_session),
+) -> SecondaryPreviewResponse:
+    try:
+        ds = sess.controller.get_secondary(name)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    preview = ds.preview_payload(n=25)
+    return SecondaryPreviewResponse(
+        name=ds.name,
+        rows=ds.row_count(),
+        columns=ds.schema_payload(),  # type: ignore[arg-type]
+        sample_columns=preview["columns"],
+        sample_rows=preview["rows"],
+    )
+
+
+@router.delete("/secondary")
+def delete_secondary(
+    name: str = Query(...),
+    sess: Session = Depends(get_session),
+) -> dict:
+    sess.controller.remove_secondary(name)
+    return {"ok": True}
+
+
+@router.post("/join/compatibility", response_model=JoinCompatResponse)
+def join_compatibility(
+    req: JoinCompatRequest,
+    sess: Session = Depends(get_session),
+) -> JoinCompatResponse:
+    if not sess.controller.has_data:
+        raise HTTPException(status_code=400, detail="No primary dataset loaded.")
+    try:
+        payload = sess.controller.join_compatibility(
+            secondary_name=req.secondary_dataset,
+            left_on=req.left_on,
+            right_on=req.right_on,
+            primary_state_id=req.primary_state_id,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return JoinCompatResponse(**payload)
 
 
 @router.post("/export-all")

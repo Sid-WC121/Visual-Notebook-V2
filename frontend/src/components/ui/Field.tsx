@@ -164,6 +164,25 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
     );
   }
 
+  // `secondary_dataset` and `secondary_column` are handled by the dedicated
+  // JoinPanel, so they should never reach this generic Field. If they do
+  // (e.g. a notebook recipe replay), fall back to a read-only text input —
+  // safer than crashing or rendering an empty <select>.
+  if (spec.kind === "secondary_dataset" || spec.kind === "secondary_column") {
+    return (
+      <div className="flex flex-col gap-1.5">
+        {label}
+        <input
+          type="text"
+          value={(value as string) ?? ""}
+          onChange={(e) => onChange(e.target.value)}
+          className={`${INPUT_CLASSES} text-text`}
+          placeholder="Used internally by the Join panel"
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-1.5">
       {label}

@@ -126,3 +126,70 @@ class ExecuteResponse(BaseModel):
 
 class ErrorResponse(BaseModel):
     detail: str
+
+
+# ---------- Secondary datasets / Joins ----------
+
+
+class SecondaryColumnInfo(BaseModel):
+    name: str
+    dtype: str
+
+
+class SecondaryDatasetInfo(BaseModel):
+    name: str
+    rows: int
+    columns: list[SecondaryColumnInfo]
+
+
+class SecondaryDatasetList(BaseModel):
+    datasets: list[SecondaryDatasetInfo]
+
+
+class SecondaryPreviewResponse(BaseModel):
+    name: str
+    rows: int
+    columns: list[SecondaryColumnInfo]
+    sample_columns: list[str]
+    sample_rows: list[list[Any]]
+
+
+class JoinCompatRequest(BaseModel):
+    secondary_dataset: str
+    left_on: str
+    right_on: str
+    primary_state_id: str | None = None
+
+
+class JoinCompatPrimary(BaseModel):
+    rows: int
+    distinct_keys: int
+    null_keys: int
+    dtype: str
+
+
+class JoinCompatSecondary(BaseModel):
+    name: str
+    rows: int
+    distinct_keys: int
+    null_keys: int
+    dtype: str
+
+
+class JoinCompatOverlap(BaseModel):
+    matching_keys: int
+    match_rate_left: float
+    match_rate_right: float
+    sample: list[str]
+    truncated: bool
+
+
+class JoinCompatResponse(BaseModel):
+    left_on: str
+    right_on: str
+    primary: JoinCompatPrimary
+    secondary: JoinCompatSecondary
+    overlap: JoinCompatOverlap
+    unique_right: bool
+    warnings: list[str]
+    compatible: bool

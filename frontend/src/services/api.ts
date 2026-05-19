@@ -6,6 +6,12 @@ import type { OperationsCatalog } from "@/types/operations";
 import type { SchemaResponse } from "@/types/schema";
 import type { SessionInfo, UploadResponse } from "@/types/session";
 import type { CellData } from "@/types/notebook";
+import type {
+  JoinCompatRequest,
+  JoinCompatResponse,
+  SecondaryDatasetList,
+  SecondaryPreviewResponse,
+} from "@/types/joins";
 
 export const http = axios.create({
   baseURL: "/api",
@@ -145,5 +151,39 @@ export async function importNotebook(file: File): Promise<{
   const { data } = await http.post("/import-notebook", fd, {
     headers: { "Content-Type": "multipart/form-data" },
   });
+  return data;
+}
+
+// ---------- Secondary datasets / Joins ----------
+
+export async function fetchSecondaryDatasets(): Promise<SecondaryDatasetList> {
+  const { data } = await http.get<SecondaryDatasetList>("/secondary");
+  return data;
+}
+
+export async function uploadSecondaryDataset(file: File): Promise<SecondaryPreviewResponse> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const { data } = await http.post<SecondaryPreviewResponse>("/secondary/upload", fd, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+}
+
+export async function fetchSecondaryPreview(name: string): Promise<SecondaryPreviewResponse> {
+  const { data } = await http.get<SecondaryPreviewResponse>("/secondary/preview", {
+    params: { name },
+  });
+  return data;
+}
+
+export async function deleteSecondaryDataset(name: string): Promise<void> {
+  await http.delete("/secondary", { params: { name } });
+}
+
+export async function checkJoinCompatibility(
+  req: JoinCompatRequest,
+): Promise<JoinCompatResponse> {
+  const { data } = await http.post<JoinCompatResponse>("/join/compatibility", req);
   return data;
 }

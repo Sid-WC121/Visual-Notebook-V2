@@ -156,6 +156,87 @@ def _keep_rows_any_null(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     return lf.filter(pl.any_horizontal([pl.col(c).is_null() for c in cols]))
 
 
+def _resolve_secondary_lf(p: dict) -> tuple[pl.LazyFrame, str]:
+    """Pull the secondary LazyFrame out of the injected controller.
+
+    Join/union ops need access to the session's secondary datasets.
+    The Controller injects itself into params under `__controller__`
+    before delegating to the op function. Returns `(lf, name)`.
+    """
+    ctrl = p.get("__controller__")
+    name = p.get("secondary_dataset")
+    if ctrl is None:
+        raise ValueError("Internal error: controller not injected for join op.")
+    if not name:
+        raise ValueError("Pick a secondary dataset to join with.")
+    ds = ctrl.get_secondary(name)
+    return ds.lf, name
+
+
+def _resolve_keys(
+    primary_schema: pl.Schema,
+    secondary_schema: pl.Schema,
+    p: dict,
+) -> tuple[str, str]:
+    left_on = (p.get("left_on") or "").strip()
+    right_on = (p.get("right_on") or "").strip()
+    if not left_on:
+        raise ValueError("Pick a primary key column.")
+    if not right_on:
+        raise ValueError("Pick a secondary key column.")
+    if left_on not in primary_schema:
+        raise ValueError(f"Primary key not found: {left_on!r}")
+    if right_on not in secondary_schema:
+        raise ValueError(f"Secondary key not found: {right_on!r}")
+    return left_on, right_on
+
+
+def _cast_join_keys(
+    lf: pl.LazyFrame, right_lf: pl.LazyFrame, left_on: str, right_on: str
+) -> tuple[pl.LazyFrame, pl.LazyFrame]:
+    """Cast both keys to Utf8 if their dtypes differ — robust to silent mismatches."""
+    p_dtype = lf.collect_schema()[left_on]
+    s_dtype = right_lf.collect_schema()[right_on]
+    if str(p_dtype) != str(s_dtype):
+        lf = lf.with_columns(pl.col(left_on).cast(pl.Utf8))
+        right_lf = right_lf.with_columns(pl.col(right_on).cast(pl.Utf8))
+    return lf, right_lf
+
+
+def _do_join(lf: pl.LazyFrame, p: dict, how: str) -> pl.LazyFrame:
+    right_lf, ds_name = _resolve_secondary_lf(p)
+    left_on, right_on = _resolve_keys(lf.collect_schema(), right_lf.collect_schema(), p)
+    lf, right_lf = _cast_join_keys(lf, right_lf, left_on, right_on)
+    suffix = f" ({ds_name})"
+    return lf.join(right_lf, left_on=left_on, right_on=right_on, how=how, suffix=suffix)
+
+
+def _join_inner(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    return _do_join(lf, p, how="inner")
+
+
+def _join_left(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    return _do_join(lf, p, how="left")
+
+
+def _join_outer(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    return _do_join(lf, p, how="full")
+
+
+def _join_anti(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    right_lf, _ = _resolve_secondary_lf(p)
+    left_on, right_on = _resolve_keys(lf.collect_schema(), right_lf.collect_schema(), p)
+    lf, right_lf = _cast_join_keys(lf, right_lf, left_on, right_on)
+    return lf.join(right_lf, left_on=left_on, right_on=right_on, how="anti")
+
+
+def _union_rows(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    """Concat vertically. Uses diagonal_relaxed to tolerate missing columns
+    on either side (they become null), which matches Tableau's union UX."""
+    right_lf, _ = _resolve_secondary_lf(p)
+    return pl.concat([lf, right_lf], how="diagonal_relaxed")
+
+
 def _group_by(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     by = p["by"]
     target = (p.get("target") or "").strip() or None
@@ -295,6 +376,34 @@ OPERATIONS: list[Operation] = [
         ),
     ], _keep_rows_any_null),
 
+    Operation("join_inner", "Inner join", "Join", "data", [
+        ParamSpec("secondary_dataset", "secondary_dataset", "With dataset"),
+        ParamSpec("left_on", "column", "Primary key"),
+        ParamSpec("right_on", "secondary_column", "Secondary key",
+                  depends_on="secondary_dataset"),
+    ], _join_inner),
+    Operation("join_left", "Left join", "Join", "data", [
+        ParamSpec("secondary_dataset", "secondary_dataset", "With dataset"),
+        ParamSpec("left_on", "column", "Primary key"),
+        ParamSpec("right_on", "secondary_column", "Secondary key",
+                  depends_on="secondary_dataset"),
+    ], _join_left),
+    Operation("join_outer", "Outer (full) join", "Join", "data", [
+        ParamSpec("secondary_dataset", "secondary_dataset", "With dataset"),
+        ParamSpec("left_on", "column", "Primary key"),
+        ParamSpec("right_on", "secondary_column", "Secondary key",
+                  depends_on="secondary_dataset"),
+    ], _join_outer),
+    Operation("join_anti", "Anti join (rows NOT in secondary)", "Join", "data", [
+        ParamSpec("secondary_dataset", "secondary_dataset", "With dataset"),
+        ParamSpec("left_on", "column", "Primary key"),
+        ParamSpec("right_on", "secondary_column", "Secondary key",
+                  depends_on="secondary_dataset"),
+    ], _join_anti),
+    Operation("union_rows", "Union (concat rows)", "Join", "data", [
+        ParamSpec("secondary_dataset", "secondary_dataset", "With dataset"),
+    ], _union_rows),
+
     Operation("group_by", "Group by + aggregate", "Group", "data", [
         ParamSpec("by", "column", "Group by"),
         ParamSpec("target", "column", "Target column"),
@@ -396,4 +505,14 @@ def format_description(op: Operation, params: dict) -> str:
         )
     if op.id == "group_by":
         return f"Group by {params['by']} → {params['agg']}({params['target']})"
+    if op.id == "join_inner":
+        return f"Inner join {params.get('secondary_dataset','?')} on {params.get('left_on','?')} = {params.get('right_on','?')}"
+    if op.id == "join_left":
+        return f"Left join {params.get('secondary_dataset','?')} on {params.get('left_on','?')} = {params.get('right_on','?')}"
+    if op.id == "join_outer":
+        return f"Outer join {params.get('secondary_dataset','?')} on {params.get('left_on','?')} = {params.get('right_on','?')}"
+    if op.id == "join_anti":
+        return f"Anti join with {params.get('secondary_dataset','?')} on {params.get('left_on','?')} = {params.get('right_on','?')}"
+    if op.id == "union_rows":
+        return f"Union with {params.get('secondary_dataset','?')}"
     return op.label

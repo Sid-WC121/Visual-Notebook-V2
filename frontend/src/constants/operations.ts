@@ -13,6 +13,12 @@ import {
   Eraser,
   Table,
   Package,
+  Combine,
+  Link2,
+  CornerDownRight,
+  Layers,
+  Rows3,
+  Unlink,
 } from "lucide-react";
 
 export const DATA_OP_ICONS: Record<string, React.ReactNode> = {
@@ -29,4 +35,12 @@ export const DATA_OP_ICONS: Record<string, React.ReactNode> = {
   drop_rows_any_null: React.createElement(Eraser, { size: 14 }),
   keep_rows_any_null: React.createElement(Table, { size: 14 }),
   group_by: React.createElement(Package, { size: 14 }),
+  // Join family
+  join_inner: React.createElement(Combine, { size: 14 }),
+  join_left: React.createElement(Link2, { size: 14 }),
+  join_outer: React.createElement(Layers, { size: 14 }),
+  join_anti: React.createElement(Unlink, { size: 14 }),
+  union_rows: React.createElement(Rows3, { size: 14 }),
+  // Generic placeholder
+  join_panel: React.createElement(CornerDownRight, { size: 14 }),
 };

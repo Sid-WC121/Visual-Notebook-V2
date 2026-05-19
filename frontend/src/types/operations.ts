@@ -10,7 +10,7 @@ export interface ParamSpec {
 export interface OperationDef {
   id: string;
   label: string;
-  menu: "Data" | "Filter" | "Group" | "Visualize" | "View";
+  menu: "Data" | "Filter" | "Group" | "Join" | "Visualize" | "View";
   kind: "data" | "viz" | "view";
   params: ParamSpec[];
 }
