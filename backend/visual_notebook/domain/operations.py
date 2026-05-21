@@ -76,7 +76,134 @@ def _rename_column(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     return lf.rename({col: new_name})
 
 
+def _require_column(schema: pl.Schema, column: str, label: str = "Column") -> None:
+    if column not in schema:
+        raise ValueError(f"{label} not found: {column!r}")
+
+
+def _new_column_name(schema: pl.Schema, p: dict, default: str) -> str:
+    name = (p.get("new_name") or default).strip()
+    if not name:
+        raise ValueError("New field name cannot be empty.")
+    if name in schema:
+        raise ValueError(f"Field {name!r} already exists. Pick another name.")
+    return name
+
+
+def _parse_loose_literal(value: Any) -> Any:
+    if value is None:
+        return None
+    if isinstance(value, (int, float, bool, datetime.date, datetime.datetime)):
+        return value
+    text = str(value).strip()
+    if text == "":
+        return ""
+    lower = text.lower()
+    if lower in {"true", "false"}:
+        return lower == "true"
+    try:
+        return int(text)
+    except ValueError:
+        pass
+    try:
+        return float(text)
+    except ValueError:
+        pass
+    for parse in (datetime.datetime.fromisoformat, datetime.date.fromisoformat):
+        try:
+            return parse(text)
+        except ValueError:
+            pass
+    return text
+
+
+def _parse_for_dtype(value: Any, dtype: pl.DataType) -> Any:
+    if value is None:
+        return None
+    if isinstance(value, str) and value.strip() == "":
+        return ""
+    if dtype.is_integer():
+        return int(float(str(value)))
+    if dtype.is_float():
+        return float(str(value))
+    if dtype == pl.Boolean:
+        text = str(value).strip().lower()
+        if text in {"true", "1", "yes", "y"}:
+            return True
+        if text in {"false", "0", "no", "n"}:
+            return False
+        raise ValueError(f"Cannot read {value!r} as true/false.")
+    if dtype == pl.Date:
+        return datetime.date.fromisoformat(str(value).strip())
+    if dtype == pl.Datetime or dtype.is_temporal():
+        return datetime.datetime.fromisoformat(str(value).strip())
+    return str(value)
+
+
+def _comparison_expr(
+    lf: pl.LazyFrame,
+    column: str,
+    operator: str,
+    value: Any,
+    *,
+    right_column: str | None = None,
+    max_value: Any = None,
+) -> pl.Expr:
+    schema = lf.collect_schema()
+    _require_column(schema, column)
+    left = pl.col(column)
+    dtype = schema[column]
+
+    if right_column:
+        _require_column(schema, right_column, "Comparison field")
+        right = pl.col(right_column)
+        if str(schema[right_column]) != str(dtype):
+            right = right.cast(dtype, strict=False)
+    else:
+        right = pl.lit(_parse_for_dtype(value, dtype))
+
+    if operator == "between":
+        if right_column:
+            raise ValueError("'Between' needs typed values, not another field.")
+        low = _parse_for_dtype(value, dtype)
+        high = _parse_for_dtype(max_value, dtype)
+        try:
+            if low > high:
+                low, high = high, low
+        except TypeError:
+            pass
+        return (left >= pl.lit(low)) & (left <= pl.lit(high))
+    if operator == "=":
+        return left == right
+    if operator == "!=":
+        return left != right
+    if operator == ">":
+        return left > right
+    if operator == ">=":
+        return left >= right
+    if operator == "<":
+        return left < right
+    if operator == "<=":
+        return left <= right
+    raise ValueError(f"Unknown comparison: {operator!r}")
+
+
 def _filter_range(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    if "operator" in p:
+        compare_to = p.get("compare_to") or "value"
+        right_column = (p.get("right_column") or "").strip()
+        if compare_to != "column":
+            right_column = ""
+        expr = _comparison_expr(
+            lf,
+            p["column"],
+            p["operator"],
+            p.get("value"),
+            right_column=right_column or None,
+            max_value=p.get("max_value"),
+        )
+        return lf.filter(expr)
+
     col = p["column"]
     min_val: Any = p["min"]
     max_val: Any = p["max"]
@@ -98,6 +225,135 @@ def _filter_range(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
         pass
 
     return lf.filter((pl.col(col) >= min_val) & (pl.col(col) <= max_val))
+
+
+def _derive_datetime_part(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    col = p["column"]
+    _require_column(schema, col)
+    dtype = schema[col]
+    if not dtype.is_temporal():
+        raise ValueError("Pick a date/time field.")
+    part = p["part"]
+    out = _new_column_name(schema, p, f"{col}_{part}")
+    exprs = {
+        "year": pl.col(col).dt.year(),
+        "month": pl.col(col).dt.month(),
+        "day": pl.col(col).dt.day(),
+        "hour": pl.col(col).dt.hour(),
+        "weekday": pl.col(col).dt.weekday(),
+        "date": pl.col(col).dt.date(),
+    }
+    if part not in exprs:
+        raise ValueError(f"Unknown date/time part: {part!r}")
+    return lf.with_columns(exprs[part].alias(out))
+
+
+def _derive_difference(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    left = p["left"]
+    right = p["right"]
+    _require_column(schema, left, "First field")
+    _require_column(schema, right, "Second field")
+    out = _new_column_name(schema, p, f"{left}_minus_{right}")
+    left_dtype = schema[left]
+    right_dtype = schema[right]
+
+    if left_dtype.is_temporal() and right_dtype.is_temporal():
+        seconds = (pl.col(left) - pl.col(right)).dt.total_seconds()
+        unit = p.get("unit") or "seconds"
+        if unit == "seconds":
+            expr = seconds
+        elif unit == "minutes":
+            expr = seconds / 60
+        elif unit == "hours":
+            expr = seconds / 3600
+        elif unit == "days":
+            expr = seconds / 86400
+        else:
+            raise ValueError(f"Unknown duration unit: {unit!r}")
+        return lf.with_columns(expr.alias(out))
+
+    if left_dtype.is_numeric() and right_dtype.is_numeric():
+        return lf.with_columns((pl.col(left) - pl.col(right)).alias(out))
+
+    raise ValueError("Difference needs two number fields or two date/time fields.")
+
+
+def _derive_sum(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    cols = p.get("columns") or []
+    if len(cols) < 2:
+        raise ValueError("Pick at least two fields to add.")
+    for col in cols:
+        _require_column(schema, col)
+        if not schema[col].is_numeric():
+            raise ValueError(f"Field {col!r} is not numeric.")
+    out = _new_column_name(schema, p, "sum")
+    return lf.with_columns(pl.sum_horizontal([pl.col(c) for c in cols]).alias(out))
+
+
+def _parse_mapping_pairs(text: str) -> dict[str, str]:
+    mapping: dict[str, str] = {}
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if "->" in line:
+            left, right = line.split("->", 1)
+        elif "=" in line:
+            left, right = line.split("=", 1)
+        elif "," in line:
+            left, right = line.split(",", 1)
+        else:
+            raise ValueError(f"Cannot read mapping line: {raw_line!r}")
+        mapping[left.strip()] = right.strip()
+    if not mapping:
+        raise ValueError("Add at least one value mapping.")
+    return mapping
+
+
+def _recode_values(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    col = p["column"]
+    _require_column(schema, col)
+    out = (p.get("new_name") or col).strip()
+    if not out:
+        raise ValueError("Output field cannot be empty.")
+    if out != col and out in schema:
+        raise ValueError(f"Field {out!r} already exists. Pick another name.")
+    mapping = _parse_mapping_pairs(p.get("mapping") or "")
+    source = pl.col(col).cast(pl.Utf8)
+    expr: pl.Expr | None = None
+    for old, new in mapping.items():
+        branch = pl.when(source == old).then(pl.lit(new))
+        expr = branch if expr is None else expr.when(source == old).then(pl.lit(new))
+    assert expr is not None
+    return lf.with_columns(expr.otherwise(source).alias(out))
+
+
+def _derive_conditional_value(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    out = _new_column_name(schema, p, "conditional_value")
+    compare_to = p.get("compare_to") or "value"
+    right_column = (p.get("right_column") or "").strip()
+    if compare_to != "column":
+        right_column = ""
+    condition = _comparison_expr(
+        lf,
+        p["if_column"],
+        p["operator"],
+        p.get("if_value"),
+        right_column=right_column or None,
+    )
+    then_value = _parse_loose_literal(p.get("then_value"))
+    else_value = _parse_loose_literal(p.get("else_value"))
+    return lf.with_columns(
+        pl.when(condition)
+        .then(pl.lit(then_value))
+        .otherwise(pl.lit(else_value))
+        .alias(out)
+    )
 
 
 def _filter_equals(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
@@ -340,10 +596,18 @@ OPERATIONS: list[Operation] = [
         ParamSpec("new_name", "text", "New name"),
     ], _rename_column),
 
-    Operation("filter_range", "Filter by range", "Filter", "data", [
-        ParamSpec("column", "column_rangeable", "Column"),
-        ParamSpec("min", "number", "Min", default=0, depends_on="column"),
-        ParamSpec("max", "number", "Max", default=100, depends_on="column"),
+    Operation("filter_range", "Keep rows where", "Filter", "data", [
+        ParamSpec("column", "column", "Field"),
+        ParamSpec(
+            "operator", "enum", "Condition",
+            options=["between", "=", "!=", ">", ">=", "<", "<="],
+            default="between",
+        ),
+        ParamSpec("compare_to", "enum", "Compare to",
+                  options=["value", "column"], default="value"),
+        ParamSpec("value", "text_optional", "Value / lower value"),
+        ParamSpec("max_value", "text_optional", "Upper value (between only)"),
+        ParamSpec("right_column", "column_optional", "Other field (optional)"),
     ], _filter_range),
     Operation("filter_equals", "Filter by value (equals)", "Filter", "data", [
         ParamSpec("column", "column_categorical", "Column"),
@@ -411,6 +675,45 @@ OPERATIONS: list[Operation] = [
                   options=["count", "sum", "mean", "min", "max"], default="count"),
     ], _group_by),
 
+    Operation("derive_datetime_part", "Create date/time field", "Derive", "data", [
+        ParamSpec("column", "column_temporal", "From field"),
+        ParamSpec("part", "enum", "Create",
+                  options=["year", "month", "day", "hour", "weekday", "date"],
+                  default="year"),
+        ParamSpec("new_name", "text", "New field name"),
+    ], _derive_datetime_part),
+    Operation("derive_difference", "Create difference", "Derive", "data", [
+        ParamSpec("left", "column", "First field"),
+        ParamSpec("right", "column", "Minus field"),
+        ParamSpec("unit", "enum", "Time unit",
+                  options=["seconds", "minutes", "hours", "days"], default="hours"),
+        ParamSpec("new_name", "text", "New field name"),
+    ], _derive_difference),
+    Operation("derive_sum", "Create sum", "Derive", "data", [
+        ParamSpec("columns", "columns_numeric_multi", "Fields to add"),
+        ParamSpec("new_name", "text", "New field name"),
+    ], _derive_sum),
+    Operation("recode_values", "Label values", "Data", "data", [
+        ParamSpec("column", "column", "Field"),
+        ParamSpec("new_name", "text_optional", "New field name (optional)"),
+        ParamSpec("mapping", "mapping_pairs", "Value labels"),
+    ], _recode_values),
+    Operation("derive_conditional_value", "Create conditional value", "Derive", "data", [
+        ParamSpec("new_name", "text", "New field name"),
+        ParamSpec("if_column", "column", "If field"),
+        ParamSpec(
+            "operator", "enum", "Condition",
+            options=["=", "!=", ">", ">=", "<", "<="],
+            default="=",
+        ),
+        ParamSpec("compare_to", "enum", "Compare to",
+                  options=["value", "column"], default="value"),
+        ParamSpec("if_value", "text_optional", "Value"),
+        ParamSpec("right_column", "column_optional", "Other field (optional)"),
+        ParamSpec("then_value", "text", "Then value"),
+        ParamSpec("else_value", "text", "Otherwise value"),
+    ], _derive_conditional_value),
+
     Operation("viz_histogram", "Histogram", "Visualize", "viz", [
         ParamSpec("column", "column_numeric", "Column"),
         ParamSpec("bins", "int", "Bins", default=30),
@@ -477,7 +780,17 @@ def format_description(op: Operation, params: dict) -> str:
     if op.id == "rename_column":
         return f"Rename {params['column']} → {params['new_name']}"
     if op.id == "filter_range":
-        return f"{params['column']} ∈ [{params['min']}, {params['max']}]"
+        if "operator" not in params:
+            return f"{params['column']} ∈ [{params['min']}, {params['max']}]"
+        op_text = params.get("operator")
+        if op_text == "between":
+            return f"Keep {params['column']} between {params.get('value')} and {params.get('max_value')}"
+        other = (
+            params.get("right_column")
+            if params.get("compare_to") == "column"
+            else params.get("value")
+        )
+        return f"Keep {params['column']} {op_text} {other}"
     if op.id == "filter_equals":
         return f"{params['column']} = {params['value']!r}"
     if op.id == "filter_in_values":
@@ -505,6 +818,17 @@ def format_description(op: Operation, params: dict) -> str:
         )
     if op.id == "group_by":
         return f"Group by {params['by']} → {params['agg']}({params['target']})"
+    if op.id == "derive_datetime_part":
+        return f"Create {params['new_name']} from {params['column']} ({params['part']})"
+    if op.id == "derive_difference":
+        return f"Create {params['new_name']} = {params['left']} - {params['right']}"
+    if op.id == "derive_sum":
+        cols = params.get("columns") or []
+        return f"Create {params['new_name']} = {' + '.join(cols[:4])}{' + …' if len(cols) > 4 else ''}"
+    if op.id == "recode_values":
+        return f"Label values in {params['column']}"
+    if op.id == "derive_conditional_value":
+        return f"Create {params['new_name']} from condition"
     if op.id == "join_inner":
         return f"Inner join {params.get('secondary_dataset','?')} on {params.get('left_on','?')} = {params.get('right_on','?')}"
     if op.id == "join_left":

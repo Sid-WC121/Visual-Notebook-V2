@@ -14,7 +14,7 @@ export interface ManipulationPanelProps {
   onClose: () => void;
 }
 
-const MENU_ORDER: OperationDef["menu"][] = ["Data", "Filter", "Group", "Join"];
+const MENU_ORDER: OperationDef["menu"][] = ["Data", "Filter", "Derive", "Group", "Join"];
 
 export function ManipulationPanel({ stateId, cellIndex, onClose }: ManipulationPanelProps) {
   const [selectedOp, setSelectedOp] = useState<OperationDef | null>(null);

@@ -6,6 +6,7 @@ import { SimpleTooltip } from "@/components/ui/Tooltip";
 import { X, Download, Database, Table } from "lucide-react";
 import type { TableCellData } from "@/types/notebook";
 import { LineageTrail } from "@/components/ui/LineageTrail";
+import { formatCount } from "@/utils/format";
 
 export interface TableCellViewProps {
   cell: TableCellData;
@@ -35,7 +36,7 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
           </div>
           <div className="flex items-center gap-3 ml-auto shrink-0">
             <span className="font-mono text-[11px] text-textdim whitespace-nowrap">
-              {cell.rowCount.toLocaleString()} rows
+              {formatCount(cell.rowCount, "row")}
             </span>
             <SimpleTooltip content="Export this state as CSV">
               <a

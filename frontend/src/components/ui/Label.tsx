@@ -1,11 +1,9 @@
 import clsx from "clsx";
 import React from "react";
 
-export interface LabelProps {
-  children: React.ReactNode;
+export interface LabelProps extends React.LabelHTMLAttributes<HTMLLabelElement> {
   variant?: "dim" | "mute" | "accent";
   size?: "xs" | "sm";
-  className?: string;
   tracking?: "normal" | "wide" | "wider";
 }
 
@@ -15,6 +13,7 @@ export function Label({
   size = "xs",
   className,
   tracking = "wide",
+  ...props
 }: LabelProps) {
   const variants = {
     dim: "text-textdim",
@@ -35,6 +34,7 @@ export function Label({
 
   return (
     <label
+      {...props}
       className={clsx(
         "uppercase font-semibold select-none",
         variants[variant],

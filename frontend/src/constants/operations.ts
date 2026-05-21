@@ -19,6 +19,11 @@ import {
   Layers,
   Rows3,
   Unlink,
+  CalendarClock,
+  Minus,
+  Sigma,
+  Tags,
+  GitBranch,
 } from "lucide-react";
 
 export const DATA_OP_ICONS: Record<string, React.ReactNode> = {
@@ -35,6 +40,11 @@ export const DATA_OP_ICONS: Record<string, React.ReactNode> = {
   drop_rows_any_null: React.createElement(Eraser, { size: 14 }),
   keep_rows_any_null: React.createElement(Table, { size: 14 }),
   group_by: React.createElement(Package, { size: 14 }),
+  derive_datetime_part: React.createElement(CalendarClock, { size: 14 }),
+  derive_difference: React.createElement(Minus, { size: 14 }),
+  derive_sum: React.createElement(Sigma, { size: 14 }),
+  recode_values: React.createElement(Tags, { size: 14 }),
+  derive_conditional_value: React.createElement(GitBranch, { size: 14 }),
   // Join family
   join_inner: React.createElement(Combine, { size: 14 }),
   join_left: React.createElement(Link2, { size: 14 }),

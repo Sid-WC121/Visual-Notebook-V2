@@ -2,6 +2,14 @@ import clsx from "clsx";
 import { TYPE_BORDER, TYPE_DOT } from "@/constants/ui";
 import type { ViewPayload } from "@/types/execution";
 
+const TYPE_LABELS: Record<string, string> = {
+  numeric: "number",
+  categorical: "category",
+  temporal: "date/time",
+  boolean: "yes/no",
+  other: "other",
+};
+
 export function SchemaView({ payload }: { payload: Extract<ViewPayload, { kind: "schema" }> }) {
   const counts = payload.columns.reduce<Record<string, number>>((acc, c) => {
     acc[c.type] = (acc[c.type] ?? 0) + 1;
@@ -10,10 +18,10 @@ export function SchemaView({ payload }: { payload: Extract<ViewPayload, { kind: 
 
   const summary = (
     [
-      { kind: "numeric", label: "numeric" },
-      { kind: "categorical", label: "categorical" },
-      { kind: "temporal", label: "temporal" },
-      { kind: "boolean", label: "boolean" },
+      { kind: "numeric", label: "number" },
+      { kind: "categorical", label: "category" },
+      { kind: "temporal", label: "date/time" },
+      { kind: "boolean", label: "yes/no" },
       { kind: "other", label: "other" },
     ] as const
   ).filter((s) => counts[s.kind] > 0);
@@ -56,8 +64,8 @@ export function SchemaView({ payload }: { payload: Extract<ViewPayload, { kind: 
           >
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="font-mono text-[13px] text-text font-medium truncate">{c.name}</span>
-              <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-indigo-50 border border-indigo-100 text-indigo-700 whitespace-nowrap shrink-0">
-                {c.dtype}
+              <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-50 border border-indigo-100 text-indigo-700 whitespace-nowrap shrink-0 capitalize">
+                {TYPE_LABELS[c.type] ?? c.type}
               </span>
             </div>
             <div className="flex gap-1.5 flex-wrap font-mono text-[10px]">

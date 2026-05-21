@@ -1,5 +1,5 @@
 import { useSecondaryPreview } from "@/hooks/api/useSecondaryDatasets";
-import { formatCellValue } from "@/utils/format";
+import { formatCellValue, formatCount } from "@/utils/format";
 import { Loader2 } from "lucide-react";
 
 export interface SecondaryPreviewProps {
@@ -35,7 +35,7 @@ export function SecondaryPreview({ name, highlightColumn }: SecondaryPreviewProp
   return (
     <div className="flex flex-col gap-1">
       <span className="text-[10px] text-textmute font-mono self-end">
-        {data.rows.toLocaleString()} rows · {data.columns.length} cols
+        {formatCount(data.rows, "row")} · {data.columns.length} cols
       </span>
 
       <div className="overflow-x-auto rounded-md border border-border bg-panel">

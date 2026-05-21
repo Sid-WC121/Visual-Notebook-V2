@@ -1,8 +1,10 @@
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback, useId } from "react";
 import { cn } from "@/utils/cn";
 import { useClickOutside } from "@/hooks/useClickOutside";
 
 export interface MultiSelectProps {
+  id?: string;
+  labelId?: string;
   label: string;
   options: string[];
   selected: string[];
@@ -11,12 +13,18 @@ export interface MultiSelectProps {
 }
 
 export function MultiSelect({
+  id,
+  labelId,
   options,
   selected,
   onChange,
   placeholder = "Select options...",
   label,
 }: MultiSelectProps) {
+  const generatedId = useId();
+  const triggerId = id ?? `${generatedId}-trigger`;
+  const resolvedLabelId = labelId ?? `${generatedId}-label`;
+  const listboxId = `${triggerId}-listbox`;
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
@@ -39,16 +47,38 @@ export function MultiSelect({
     onChange(selected.filter((s) => s !== opt));
   };
 
+  const handleTriggerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+      e.preventDefault();
+      setIsOpen(true);
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closePanel();
+    }
+  };
+
   return (
     <div className="flex flex-col gap-1.5" ref={containerRef}>
       {label && (
-        <label className="text-[10px] uppercase tracking-[0.9px] text-textdim font-semibold">
+        <label
+          id={resolvedLabelId}
+          className="text-[10px] uppercase tracking-[0.9px] text-textdim font-semibold"
+        >
           {label}
         </label>
       )}
       <div className="relative">
         <div
+          id={triggerId}
+          role="button"
+          tabIndex={0}
+          aria-labelledby={resolvedLabelId}
+          aria-controls={listboxId}
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
           onClick={() => setIsOpen(!isOpen)}
+          onKeyDown={handleTriggerKeyDown}
           className={cn(
             "min-h-9.5 w-full px-2 py-1.5 bg-panel border border-border rounded-md cursor-pointer",
             "flex flex-wrap gap-1.5 items-center",
@@ -78,7 +108,13 @@ export function MultiSelect({
         </div>
 
         {isOpen && (
-          <div className="absolute z-50 w-full mt-1 bg-panel border border-border rounded-md shadow-pop max-h-60 flex flex-col overflow-hidden">
+          <div
+            id={listboxId}
+            role="listbox"
+            aria-labelledby={resolvedLabelId}
+            aria-multiselectable="true"
+            className="absolute z-50 w-full mt-1 bg-panel border border-border rounded-md shadow-pop max-h-60 flex flex-col overflow-hidden"
+          >
             <div className="p-2 border-b border-border bg-panel2">
               <input
                 autoFocus
@@ -99,6 +135,9 @@ export function MultiSelect({
                   return (
                     <div
                       key={opt}
+                      role="option"
+                      aria-selected={isSelected}
+                      tabIndex={-1}
                       onClick={() => toggleOption(opt)}
                       className={cn(
                         "px-3 py-2 text-[13px] cursor-pointer flex items-center justify-between",

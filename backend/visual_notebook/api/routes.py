@@ -9,6 +9,8 @@ render them in its toast component.
 from __future__ import annotations
 
 import io
+import os
+import tempfile
 
 from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
@@ -38,6 +40,20 @@ from visual_notebook.data.schema import column_stats, schema_with_dtypes
 from visual_notebook.domain.operations import operations_catalog
 
 router = APIRouter()
+
+
+async def _store_upload(file: UploadFile) -> str:
+    suffix = ""
+    if file.filename and "." in file.filename:
+        suffix = "." + file.filename.rsplit(".", 1)[1]
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        path = tmp.name
+        while True:
+            chunk = await file.read(1024 * 1024)
+            if not chunk:
+                break
+            tmp.write(chunk)
+    return path
 
 
 @router.get("/session", response_model=SessionInfo)
@@ -97,9 +113,13 @@ async def upload(
     file: UploadFile = File(...),
     sess: Session = Depends(get_session),
 ) -> UploadResponse:
-    content = await file.read()
-    sess.controller.load_dataset(file.filename or "uploaded", content)
+    path = await _store_upload(file)
+    sess.controller.load_dataset_path(file.filename or "uploaded", path)
     if sess.controller.last_error:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
         raise HTTPException(status_code=400, detail=sess.controller.last_error)
     history = sess.controller.history
     assert history is not None

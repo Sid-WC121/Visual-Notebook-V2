@@ -8,13 +8,15 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import uuid
 import zipfile
+from pathlib import Path
 from typing import Any
 
 import polars as pl
 
-from visual_notebook.data.loader import load_from_upload
+from visual_notebook.data.loader import load_from_path, load_from_upload
 from visual_notebook.domain.history import History
 from visual_notebook.domain.operations import (
     format_description,
@@ -54,6 +56,7 @@ class Controller:
         self.history: History | None = None
         self.dataset_name: str | None = None
         self.raw_dataset: bytes | None = None
+        self.dataset_path: str | None = None
         self.last_chart: dict | None = None
         self.last_error: str | None = None
         # Multi-dataset support: secondary datasets keyed by user-visible name.
@@ -73,13 +76,38 @@ class Controller:
         self.history = History(lf, f"Loaded: {filename}")
         self.dataset_name = filename
         self.raw_dataset = content
+        self._replace_dataset_path(None)
         self.last_chart = None
         self.last_error = None
+
+    def load_dataset_path(self, filename: str, path: str | Path) -> None:
+        try:
+            lf = load_from_path(filename, path)
+            lf.collect_schema()  # validate schema is readable
+        except Exception as exc:  # noqa: BLE001
+            self.last_error = f"{type(exc).__name__}: {exc}"
+            return
+        self.history = History(lf, f"Loaded: {filename}")
+        self.dataset_name = filename
+        self.raw_dataset = None
+        self._replace_dataset_path(str(path))
+        self.last_chart = None
+        self.last_error = None
+
+    def _replace_dataset_path(self, path: str | None) -> None:
+        old_path = self.dataset_path
+        self.dataset_path = path
+        if old_path and old_path != path:
+            try:
+                os.unlink(old_path)
+            except FileNotFoundError:
+                pass
 
     def reset(self) -> None:
         self.history = None
         self.dataset_name = None
         self.raw_dataset = None
+        self._replace_dataset_path(None)
         self.last_chart = None
         self.last_error = None
         self.secondary = {}
@@ -328,7 +356,7 @@ class Controller:
 
     def export_notebook_zip(self, cells: list[dict]) -> bytes:
         """Create a ZIP containing the raw dataset and the cells 'recipe'."""
-        if not self.raw_dataset or not self.dataset_name:
+        if not self.dataset_name or (self.raw_dataset is None and not self.dataset_path):
             raise ValueError("No dataset loaded to export.")
 
         simplified_cells = []
@@ -376,7 +404,10 @@ class Controller:
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-            zf.writestr(self.dataset_name, self.raw_dataset)
+            if self.raw_dataset is not None:
+                zf.writestr(self.dataset_name, self.raw_dataset)
+            elif self.dataset_path is not None:
+                zf.write(self.dataset_path, arcname=self.dataset_name)
             recipe = {
                 "version": 3,
                 "dataset_filename": self.dataset_name,

@@ -13,11 +13,18 @@ import type {
   SecondaryPreviewResponse,
 } from "@/types/joins";
 
+const REQUEST_TIMEOUT_MS = 200_000;
+
 export const http = axios.create({
   baseURL: "/api",
   withCredentials: true,
-  timeout: 30_000,
+  timeout: REQUEST_TIMEOUT_MS,
 });
+
+// File uploads can legitimately take much longer than the interactive
+// request budget used for previews and mutations. Keep a generous global
+// timeout for normal API calls, but let file transfers run to completion.
+const FILE_TRANSFER_TIMEOUT_MS = 0;
 
 http.interceptors.response.use(
   (r) => r,
@@ -101,6 +108,7 @@ export async function uploadFile(file: File): Promise<UploadResponse> {
   fd.append("file", file);
   const { data } = await http.post<UploadResponse>("/upload", fd, {
     headers: { "Content-Type": "multipart/form-data" },
+    timeout: FILE_TRANSFER_TIMEOUT_MS,
   });
   return data;
 }
@@ -150,6 +158,7 @@ export async function importNotebook(file: File): Promise<{
   fd.append("file", file);
   const { data } = await http.post("/import-notebook", fd, {
     headers: { "Content-Type": "multipart/form-data" },
+    timeout: FILE_TRANSFER_TIMEOUT_MS,
   });
   return data;
 }
@@ -166,6 +175,7 @@ export async function uploadSecondaryDataset(file: File): Promise<SecondaryPrevi
   fd.append("file", file);
   const { data } = await http.post<SecondaryPreviewResponse>("/secondary/upload", fd, {
     headers: { "Content-Type": "multipart/form-data" },
+    timeout: FILE_TRANSFER_TIMEOUT_MS,
   });
   return data;
 }

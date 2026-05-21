@@ -7,6 +7,7 @@ import {
   useUploadSecondary,
 } from "@/hooks/api/useSecondaryDatasets";
 import { ButtonSpinner } from "@/components/ui/Button";
+import { formatCount } from "@/utils/format";
 
 export interface SecondaryPickerProps {
   selectedName: string | null;
@@ -71,7 +72,7 @@ export function SecondaryPicker({ selectedName, onSelect }: SecondaryPickerProps
                   <div className="min-w-0">
                     <div className="text-[12px] font-medium text-text truncate">{ds.name}</div>
                     <div className="text-[10px] text-textmute font-mono">
-                      {ds.rows.toLocaleString()} rows · {ds.columns.length} cols
+                      {formatCount(ds.rows, "row")} · {ds.columns.length} cols
                     </div>
                   </div>
                 </div>
