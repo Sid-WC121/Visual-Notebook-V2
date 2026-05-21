@@ -12,7 +12,6 @@ import type {
 } from "@/types/notebook";
 
 const TABLE_NODE_WIDTH = 860;
-const CHART_NODE_WIDTH = 860;
 const NODE_HEIGHT = 620;
 const H_GAP = 20;
 const V_GAP = 40;
@@ -25,34 +24,19 @@ export const GRID = {
 export function nextChildPosition(
   cells: CellData[],
   parentId: string,
-  childType: "table" | "chart",
+  _childType: "table" | "chart",
 ): NodePosition {
   const parent = cells.find((c) => c.id === parentId);
   if (!parent) return { x: 0, y: 0 };
 
-  const children = cells.filter((c) => c.parentId === parentId);
-
-  if (childType === "chart") {
-    const vizSiblings = children.filter((c) => c.type === "chart");
-    const nodeW = CHART_NODE_WIDTH;
-    return {
-      x: parent.position.x - nodeW - H_GAP - vizSiblings.length * (nodeW + H_GAP),
-      y: parent.position.y + NODE_HEIGHT * 0.4,
-    };
-  }
-
-  // table: balanced alternating left/right from parent center
-  // n=0→center, n=1→right, n=2→left, n=3→right+2, n=4→left+2
-  const tableSiblings = children.filter((c) => c.type === "table");
-  const n = tableSiblings.length;
+  // All children (table and chart) share the same row and the same
+  // balanced left/right spread: n=0→center, n=1→right, n=2→left, …
+  const n = cells.filter((c) => c.parentId === parentId).length;
   const step = TABLE_NODE_WIDTH + H_GAP;
-  let offsetX: number;
-  if (n === 0) {
-    offsetX = 0;
-  } else {
-    const offsetIndex = Math.ceil(n / 2);
+  let offsetX = 0;
+  if (n > 0) {
     const direction = n % 2 === 1 ? 1 : -1;
-    offsetX = direction * offsetIndex * step;
+    offsetX = direction * Math.ceil(n / 2) * step;
   }
   return {
     x: parent.position.x + offsetX,
@@ -141,11 +125,12 @@ export const useNotebookStore = create<NotebookState>()(
 
         set({ isCascading: true, cascadeError: null });
         try {
-          const newCells = await applyChainAndCascade(get().cells, chart.parentId ?? chartId, ops, {
+          // The filtered table is a child of the chart (not a sibling).
+          // cascade.ts handles chart parents via sourceStateId.
+          const newCells = await applyChainAndCascade(get().cells, chartId, ops, {
             meta: { fromChartId: chartId },
             overwriteId: existingFiltered?.id,
             preservedId: existingFiltered?.id,
-            parentIdOverride: chart.parentId ?? undefined,
           });
           set({ cells: newCells, isCascading: false });
         } catch (e) {

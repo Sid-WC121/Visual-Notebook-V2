@@ -58,7 +58,7 @@ export const ChartNode = memo(function ChartNode({ data }: NodeProps) {
 
   return (
     <div className="w-[860px]">
-      <Handle type="target" position={Position.Top} className="!bg-slate-400 !w-2.5 !h-2.5" />
+      <Handle type="target" position={Position.Top} id="top" className="!bg-slate-400 !w-2.5 !h-2.5" />
 
       <div className="flex flex-col">
         <div className="bg-panel border border-border rounded-lg shadow-card overflow-hidden">
@@ -136,7 +136,9 @@ export const ChartNode = memo(function ChartNode({ data }: NodeProps) {
         </div>
       </div>
 
-      <Handle type="source" position={Position.Bottom} className="!bg-slate-400 !w-2.5 !h-2.5" />
+      <Handle type="source" position={Position.Bottom} id="bottom" className="!bg-slate-400 !w-2.5 !h-2.5" />
+      <Handle type="source" position={Position.Left} id="left" className="!bg-slate-400 !w-2.5 !h-2.5" />
+      <Handle type="source" position={Position.Right} id="right" className="!bg-slate-400 !w-2.5 !h-2.5" />
     </div>
   );
 });

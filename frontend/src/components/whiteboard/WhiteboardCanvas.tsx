@@ -1,23 +1,26 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import {
   ReactFlow,
-  Background,
   Controls,
   MiniMap,
+  MarkerType,
   type Node,
   type Edge,
   type NodeChange,
-  BackgroundVariant,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useNotebookStore, GRID } from "@/store/notebook";
 import { TableNode } from "@/components/whiteboard/nodes/TableNode";
 import { ChartNode } from "@/components/whiteboard/nodes/ChartNode";
+import { GhostNode } from "@/components/whiteboard/nodes/GhostNode";
 import type { CellData } from "@/types/notebook";
+
+const GHOST_ID = "__drag-ghost__";
 
 const nodeTypes = {
   tableNode: TableNode,
   chartNode: ChartNode,
+  ghostNode: GhostNode,
 };
 
 function cellsToNodes(cells: CellData[]): Node[] {
@@ -33,21 +36,48 @@ function cellsToNodes(cells: CellData[]): Node[] {
 function cellsToEdges(cells: CellData[]): Edge[] {
   return cells
     .filter((c) => c.parentId !== null)
-    .map((c) => ({
-      id: `e-${c.parentId}-${c.id}`,
-      source: c.parentId!,
-      target: c.id,
-      type: "smoothstep",
-      style: { strokeDasharray: "6 3", stroke: "#94a3b8", strokeWidth: 2 },
-      animated: false,
-    }));
+    .map((c) => {
+      const parent = cells.find((p) => p.id === c.parentId);
+      const deltaX = parent ? c.position.x - parent.position.x : 0;
+      // Route from a side handle when child is offset, so the edge curves
+      // around sibling nodes instead of passing through them.
+      const sourceHandle =
+        deltaX > GRID.cellW / 2 ? "right" : deltaX < -GRID.cellW / 2 ? "left" : "bottom";
+      return {
+        id: `e-${c.parentId}-${c.id}`,
+        source: c.parentId!,
+        target: c.id,
+        sourceHandle,
+        targetHandle: "top",
+        type: "bezier",
+        style: { stroke: "#94a3b8", strokeWidth: 2 },
+        markerEnd: { type: MarkerType.ArrowClosed, color: "#94a3b8", width: 16, height: 16 },
+        animated: false,
+      };
+    });
 }
 
 export function WhiteboardCanvas() {
   const cells = useNotebookStore((s) => s.cells);
   const updateNodePosition = useNotebookStore((s) => s.updateNodePosition);
+  const [ghostPos, setGhostPos] = useState<{ x: number; y: number } | null>(null);
 
-  const nodes = cellsToNodes(cells);
+  const storeNodes = cellsToNodes(cells);
+  const nodes: Node[] = ghostPos
+    ? [
+        ...storeNodes,
+        {
+          id: GHOST_ID,
+          type: "ghostNode",
+          position: ghostPos,
+          data: {},
+          selectable: false,
+          draggable: false,
+          zIndex: -1,
+        },
+      ]
+    : storeNodes;
+
   const edges = cellsToEdges(cells);
 
   const onNodesChange = useCallback(
@@ -66,12 +96,25 @@ export function WhiteboardCanvas() {
           if (!occupied) {
             updateNodePosition(change.id, { x, y });
           }
-          // If occupied: store not updated → node reverts to its previous position on next render
         }
       }
     },
     [updateNodePosition, cells],
   );
+
+  const onNodeDrag = useCallback(
+    (_: React.MouseEvent, node: Node) => {
+      if (node.id === GHOST_ID) return;
+      const tx = Math.round(node.position.x / GRID.cellW) * GRID.cellW;
+      const ty = Math.round(node.position.y / GRID.cellH) * GRID.cellH;
+      setGhostPos({ x: tx, y: ty });
+    },
+    [],
+  );
+
+  const onNodeDragStop = useCallback(() => {
+    setGhostPos(null);
+  }, []);
 
   return (
     <div className="w-full h-full">
@@ -79,25 +122,22 @@ export function WhiteboardCanvas() {
         nodes={nodes}
         edges={edges}
         onNodesChange={onNodesChange}
+        onNodeDrag={onNodeDrag}
+        onNodeDragStop={onNodeDragStop}
         nodeTypes={nodeTypes}
         snapToGrid={true}
         snapGrid={[GRID.cellW, GRID.cellH]}
         fitView
-        fitViewOptions={{ padding: 0.2 }}
+        fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
         minZoom={0.1}
         maxZoom={2}
         deleteKeyCode={null}
       >
-        <Background
-          variant={BackgroundVariant.Lines}
-          gap={[GRID.cellW, GRID.cellH]}
-          color="#e2e8f0"
-          lineWidth={1}
-        />
         <Controls position="bottom-left" />
         <MiniMap
           position="bottom-right"
           nodeColor={(node) => {
+            if (node.type === "ghostNode") return "transparent";
             if (node.type === "chartNode") return "#d8b4fe";
             const data = node.data as unknown as CellData;
             if (data && "parentId" in data && data.parentId === null) return "#93c5fd";
