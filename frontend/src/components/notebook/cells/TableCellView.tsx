@@ -10,12 +10,11 @@ import { formatCount } from "@/utils/format";
 
 export interface TableCellViewProps {
   cell: TableCellData;
-  cellIndex: number;
   isRoot: boolean;
 }
 
-export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
-  const truncateFrom = useNotebookStore((s) => s.truncateFrom);
+export function TableCellView({ cell, isRoot }: TableCellViewProps) {
+  const deleteSubtree = useNotebookStore((s) => s.deleteSubtree);
 
   return (
     <div className="flex flex-col">
@@ -50,7 +49,7 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
             {!isRoot && (
               <SimpleTooltip content="Delete this cell and all cells below">
                 <button
-                  onClick={() => truncateFrom(cellIndex)}
+                  onClick={() => deleteSubtree(cell.id)}
                   className="text-[11px] text-textmute hover:text-danger transition-colors flex items-center justify-center h-6 w-6 rounded-md hover:bg-danger/5 shrink-0"
                 >
                   <X size={15} />
@@ -63,7 +62,7 @@ export function TableCellView({ cell, cellIndex, isRoot }: TableCellViewProps) {
         <TablePreview stateId={cell.stateId} />
       </div>
 
-      <CellActionArea cellId={cell.id} stateId={cell.stateId} cellIndex={cellIndex} />
+      <CellActionArea cellId={cell.id} stateId={cell.stateId} />
     </div>
   );
 }

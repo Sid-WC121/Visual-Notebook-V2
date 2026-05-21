@@ -10,13 +10,13 @@ import type { JoinKind } from "@/types/joins";
 
 export interface ManipulationPanelProps {
   stateId: string;
-  cellIndex: number;
+  cellId: string;
   onClose: () => void;
 }
 
 const MENU_ORDER: OperationDef["menu"][] = ["Data", "Filter", "Derive", "Group", "Join"];
 
-export function ManipulationPanel({ stateId, cellIndex, onClose }: ManipulationPanelProps) {
+export function ManipulationPanel({ stateId, cellId, onClose }: ManipulationPanelProps) {
   const [selectedOp, setSelectedOp] = useState<OperationDef | null>(null);
   const { data: ops } = useOperations();
   const applyChainAndCascade = useNotebookStore((s) => s.applyChainAndCascade);
@@ -30,7 +30,7 @@ export function ManipulationPanel({ stateId, cellIndex, onClose }: ManipulationP
     return (
       <JoinPanel
         stateId={stateId}
-        cellIndex={cellIndex}
+        cellId={cellId}
         initialKind={selectedOp.id as JoinKind}
         onBack={() => setSelectedOp(null)}
         onClose={onClose}
@@ -45,7 +45,7 @@ export function ManipulationPanel({ stateId, cellIndex, onClose }: ManipulationP
         stateId={stateId}
         onBack={() => setSelectedOp(null)}
         onApply={async (values) => {
-          await applyChainAndCascade(cellIndex, [{ op_id: selectedOp.id, params: values }]);
+          await applyChainAndCascade(cellId, [{ op_id: selectedOp.id, params: values }]);
           if (!useNotebookStore.getState().cascadeError) onClose();
         }}
         isPending={isCascading}

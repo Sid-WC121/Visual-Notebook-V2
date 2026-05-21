@@ -13,6 +13,11 @@ export interface CellMeta {
   fromChartId?: string;
 }
 
+export interface NodePosition {
+  x: number;
+  y: number;
+}
+
 export interface TableCellData {
   id: string;
   type: "table";
@@ -22,6 +27,8 @@ export interface TableCellData {
   lineage: string[];
   opChain: OpStep[];
   meta?: CellMeta;
+  position: NodePosition;
+  parentId: string | null;
 }
 
 export interface ChartCellData {
@@ -33,6 +40,8 @@ export interface ChartCellData {
   sourceStateId: string;
   lineage: string[];
   timelineRange?: TimelineRange | null;
+  position: NodePosition;
+  parentId: string | null;
 }
 
 export type CellData = TableCellData | ChartCellData;

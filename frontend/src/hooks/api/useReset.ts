@@ -9,7 +9,7 @@ export function useReset() {
   return useMutation({
     mutationFn: resetSession,
     onSuccess: async () => {
-      useNotebookStore.getState().truncateFrom(0);
+      useNotebookStore.getState().restoreNotebook([]);
       qc.setQueryData<SessionInfo | undefined>(K.session, (current) =>
         current
           ? { ...current, has_data: false, dataset_name: null, last_error: null }

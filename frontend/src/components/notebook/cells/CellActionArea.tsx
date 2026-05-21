@@ -9,12 +9,11 @@ import { X, LayoutGrid, BarChart3 } from "lucide-react";
 export interface CellActionAreaProps {
   cellId: string;
   stateId: string;
-  cellIndex: number;
 }
 
 type PanelMode = "none" | "manipulation" | "visualization";
 
-export function CellActionArea({ cellId, stateId, cellIndex }: CellActionAreaProps) {
+export function CellActionArea({ cellId, stateId }: CellActionAreaProps) {
   const [activePanel, setActivePanel] = useState<PanelMode>("none");
   const { openVizPanel, closeVizPanel } = useVizStore();
 
@@ -77,15 +76,10 @@ export function CellActionArea({ cellId, stateId, cellIndex }: CellActionAreaPro
           </div>
 
           {activePanel === "manipulation" && (
-            <ManipulationPanel stateId={stateId} cellIndex={cellIndex} onClose={handleClose} />
+            <ManipulationPanel stateId={stateId} cellId={cellId} onClose={handleClose} />
           )}
           {activePanel === "visualization" && (
-            <VisualizationPanel
-              cellId={cellId}
-              stateId={stateId}
-              cellIndex={cellIndex}
-              onClose={handleClose}
-            />
+            <VisualizationPanel cellId={cellId} stateId={stateId} onClose={handleClose} />
           )}
         </div>
       )}

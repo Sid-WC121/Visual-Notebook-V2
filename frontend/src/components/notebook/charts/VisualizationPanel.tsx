@@ -8,16 +8,10 @@ import { useVisualizationPanel, TYPE_ORDER } from "../../../hooks/useVisualizati
 export interface VisualizationPanelProps {
   cellId: string;
   stateId: string;
-  cellIndex: number;
   onClose: () => void;
 }
 
-export function VisualizationPanel({
-  cellId,
-  stateId,
-  cellIndex,
-  onClose,
-}: VisualizationPanelProps) {
+export function VisualizationPanel({ cellId, stateId, onClose }: VisualizationPanelProps) {
   const {
     chartTypeId,
     setChartTypeId,
@@ -30,7 +24,7 @@ export function VisualizationPanel({
     onGenerate,
     makeAssignHandler,
     groupedColumns,
-  } = useVisualizationPanel(cellId, stateId, cellIndex, onClose);
+  } = useVisualizationPanel(cellId, stateId, onClose);
 
   return (
     <div className="flex flex-col gap-3">

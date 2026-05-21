@@ -5,34 +5,85 @@ import { applyChainAndCascade, type CascadeOptions } from "@/services/cascade";
 import type {
   CellData,
   ChartCellData,
+  NodePosition,
   OpStep,
   TableCellData,
   TimelineRange,
 } from "@/types/notebook";
 
+const TABLE_NODE_WIDTH = 860;
+const CHART_NODE_WIDTH = 860;
+const NODE_HEIGHT = 620;
+const H_GAP = 20;
+const V_GAP = 40;
+
+export const GRID = {
+  cellW: TABLE_NODE_WIDTH + H_GAP,
+  cellH: NODE_HEIGHT + V_GAP,
+} as const;
+
+export function nextChildPosition(
+  cells: CellData[],
+  parentId: string,
+  childType: "table" | "chart",
+): NodePosition {
+  const parent = cells.find((c) => c.id === parentId);
+  if (!parent) return { x: 0, y: 0 };
+
+  const children = cells.filter((c) => c.parentId === parentId);
+
+  if (childType === "chart") {
+    const vizSiblings = children.filter((c) => c.type === "chart");
+    const nodeW = CHART_NODE_WIDTH;
+    return {
+      x: parent.position.x - nodeW - H_GAP - vizSiblings.length * (nodeW + H_GAP),
+      y: parent.position.y + NODE_HEIGHT * 0.4,
+    };
+  }
+
+  // table: balanced alternating left/right from parent center
+  // n=0→center, n=1→right, n=2→left, n=3→right+2, n=4→left+2
+  const tableSiblings = children.filter((c) => c.type === "table");
+  const n = tableSiblings.length;
+  const step = TABLE_NODE_WIDTH + H_GAP;
+  let offsetX: number;
+  if (n === 0) {
+    offsetX = 0;
+  } else {
+    const offsetIndex = Math.ceil(n / 2);
+    const direction = n % 2 === 1 ? 1 : -1;
+    offsetX = direction * offsetIndex * step;
+  }
+  return {
+    x: parent.position.x + offsetX,
+    y: parent.position.y + NODE_HEIGHT + V_GAP,
+  };
+}
+
 interface NotebookState {
   cells: CellData[];
   isCascading: boolean;
   cascadeError: string | null;
-  lastAction: "append" | "update" | null;
 
   initNotebook: (root: TableCellData) => void;
   restoreNotebook: (cells: CellData[]) => void;
-  truncateFrom: (index: number) => void;
+  deleteSubtree: (nodeId: string) => void;
+  updateNodePosition: (nodeId: string, position: NodePosition) => void;
 
   applyChainAndCascade: (
-    parentIndex: number,
+    parentId: string,
     ops: OpStep[],
     options?: CascadeOptions,
   ) => Promise<void>;
 
-  applyChainAfterChart: (chartIndex: number, chartId: string, ops: OpStep[]) => Promise<void>;
+  applyChainAfterChart: (chartId: string, ops: OpStep[]) => Promise<void>;
 
   appendChartCell: (
-    parentIndex: number,
+    parentId: string,
     opId: string,
     params: Record<string, unknown>,
   ) => Promise<void>;
+
   setChartTimelineRange: (cellId: string, range: TimelineRange | null) => void;
 }
 
@@ -42,55 +93,76 @@ export const useNotebookStore = create<NotebookState>()(
       cells: [],
       isCascading: false,
       cascadeError: null,
-      lastAction: null,
 
       initNotebook: (root) =>
-        set({ cells: [root], isCascading: false, cascadeError: null, lastAction: null }),
+        set({ cells: [root], isCascading: false, cascadeError: null }),
 
       restoreNotebook: (cells) =>
-        set({ cells, isCascading: false, cascadeError: null, lastAction: null }),
+        set({ cells, isCascading: false, cascadeError: null }),
 
-      truncateFrom: (index) => set((s) => ({ cells: s.cells.slice(0, index), lastAction: null })),
+      deleteSubtree: (nodeId) => {
+        const cells = get().cells;
+        const toDelete = new Set<string>();
+        const queue = [nodeId];
+        while (queue.length > 0) {
+          const id = queue.shift()!;
+          toDelete.add(id);
+          cells.filter((c) => c.parentId === id).forEach((c) => queue.push(c.id));
+        }
+        set({ cells: cells.filter((c) => !toDelete.has(c.id)) });
+      },
 
-      applyChainAndCascade: async (parentIndex, ops, options) => {
+      updateNodePosition: (nodeId, position) =>
+        set((s) => ({
+          cells: s.cells.map((c) => (c.id === nodeId ? { ...c, position } : c)),
+        })),
+
+      applyChainAndCascade: async (parentId, ops, options) => {
         if (ops.length === 0) return;
         set({ isCascading: true, cascadeError: null });
-
         try {
-          const newCells = await applyChainAndCascade(get().cells, parentIndex, ops, options);
-          set({
-            cells: newCells,
-            isCascading: false,
-            lastAction: get().lastAction === "update" ? "update" : "append",
-          });
+          const newCells = await applyChainAndCascade(get().cells, parentId, ops, options);
+          set({ cells: newCells, isCascading: false });
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
-          set({ isCascading: false, cascadeError: msg, lastAction: null });
+          set({ isCascading: false, cascadeError: msg });
         }
       },
 
-      applyChainAfterChart: async (chartIndex, chartId, ops) => {
+      applyChainAfterChart: async (chartId, ops) => {
         const cells = get().cells;
-        const next = cells[chartIndex + 1];
-        const isUpdate = next?.type === "table" && next.meta?.fromChartId === chartId;
+        const chart = cells.find((c) => c.id === chartId);
+        if (!chart) return;
 
-        set({ lastAction: "update" });
-        await get().applyChainAndCascade(chartIndex, ops, {
-          meta: { fromChartId: chartId },
-          overwriteIndex: isUpdate ? chartIndex + 1 : undefined,
-          preservedId: isUpdate ? next.id : undefined,
-        });
+        // Find existing filtered child created by this chart
+        const existingFiltered = cells.find(
+          (c) => c.type === "table" && c.meta?.fromChartId === chartId,
+        ) as TableCellData | undefined;
+
+        set({ isCascading: true, cascadeError: null });
+        try {
+          const newCells = await applyChainAndCascade(get().cells, chart.parentId ?? chartId, ops, {
+            meta: { fromChartId: chartId },
+            overwriteId: existingFiltered?.id,
+            preservedId: existingFiltered?.id,
+            parentIdOverride: chart.parentId ?? undefined,
+          });
+          set({ cells: newCells, isCascading: false });
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          set({ isCascading: false, cascadeError: msg });
+        }
       },
 
-      appendChartCell: async (parentIndex, opId, params) => {
+      appendChartCell: async (parentId, opId, params) => {
         const cells = get().cells;
-        const parent = cells[parentIndex];
+        const parent = cells.find((c) => c.id === parentId);
         if (!parent) return;
 
         const stateId = parent.type === "table" ? parent.stateId : parent.sourceStateId;
         if (!stateId) return;
 
-        set({ isCascading: true, cascadeError: null, lastAction: null });
+        set({ isCascading: true, cascadeError: null });
         try {
           const r = await executeFromState(opId, params, stateId);
           if (r.kind !== "viz" || !r.spec) {
@@ -102,6 +174,9 @@ export const useNotebookStore = create<NotebookState>()(
 
           const baseLineage =
             parent.type === "table" ? parent.lineage : parent.lineage.slice(0, -1);
+
+          const position = nextChildPosition(cells, parentId, "chart");
+
           const cell: ChartCellData = {
             id: crypto.randomUUID(),
             type: "chart",
@@ -110,16 +185,14 @@ export const useNotebookStore = create<NotebookState>()(
             spec: r.spec,
             sourceStateId: stateId,
             lineage: [...baseLineage, stepDesc],
+            position,
+            parentId,
           };
 
-          set((s) => ({
-            cells: [...s.cells.slice(0, parentIndex + 1), cell, ...s.cells.slice(parentIndex + 1)],
-            isCascading: false,
-            lastAction: "append",
-          }));
+          set((s) => ({ cells: [...s.cells, cell], isCascading: false }));
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
-          set({ isCascading: false, cascadeError: msg, lastAction: null });
+          set({ isCascading: false, cascadeError: msg });
         }
       },
 
@@ -132,7 +205,7 @@ export const useNotebookStore = create<NotebookState>()(
     }),
     {
       name: "va-notebook",
-      version: 3,
+      version: 4,
       migrate: (_persisted, _version) => ({ cells: [] }),
       partialize: (s) => ({ cells: s.cells }),
     },

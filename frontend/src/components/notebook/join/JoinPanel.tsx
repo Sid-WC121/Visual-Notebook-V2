@@ -19,7 +19,7 @@ import { JoinCompatibilityCard } from "@/components/notebook/join/JoinCompatibil
 
 export interface JoinPanelProps {
   stateId: string;
-  cellIndex: number;
+  cellId: string;
   initialKind?: JoinKind;
   onBack: () => void;
   onClose: () => void;
@@ -35,7 +35,7 @@ const JOIN_KINDS: { id: JoinKind; label: string; sub: string }[] = [
 
 export function JoinPanel({
   stateId,
-  cellIndex,
+  cellId,
   initialKind = "join_inner",
   onBack,
   onClose,
@@ -109,7 +109,7 @@ export function JoinPanel({
     const params: Record<string, unknown> = isUnion
       ? { secondary_dataset: secondaryName }
       : { secondary_dataset: secondaryName, left_on: leftOn, right_on: rightOn };
-    await applyChainAndCascade(cellIndex, [{ op_id: kind, params }]);
+    await applyChainAndCascade(cellId, [{ op_id: kind, params }]);
     if (!useNotebookStore.getState().cascadeError) onClose();
   }
 

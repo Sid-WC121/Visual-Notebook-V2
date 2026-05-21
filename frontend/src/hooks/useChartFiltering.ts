@@ -9,7 +9,6 @@ function rangeKey(range: TimelineRange | null) {
 
 export function useChartFiltering(
   cellId: string,
-  cellIndex: number,
   opId: string,
   initialTimelineRange?: TimelineRange | null,
 ) {
@@ -27,12 +26,12 @@ export function useChartFiltering(
       setFilterHint(null);
       setIsApplying(true);
       try {
-        await applyChainAfterChart(cellIndex, cellId, ops);
+        await applyChainAfterChart(cellId, ops);
       } finally {
         setIsApplying(false);
       }
     },
-    [applyChainAfterChart, cellIndex, cellId],
+    [applyChainAfterChart, cellId],
   );
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
