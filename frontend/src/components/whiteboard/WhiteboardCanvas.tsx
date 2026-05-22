@@ -61,11 +61,14 @@ export function WhiteboardCanvas() {
   const cells = useNotebookStore((s) => s.cells);
   const updateNodePosition = useNotebookStore((s) => s.updateNodePosition);
   const [ghostPos, setGhostPos] = useState<{ x: number; y: number } | null>(null);
+  const [dragPos, setDragPos] = useState<{ id: string; x: number; y: number } | null>(null);
 
-  const storeNodes = cellsToNodes(cells);
+  const baseNodes = cellsToNodes(cells).map((n) =>
+    dragPos?.id === n.id ? { ...n, position: { x: dragPos.x, y: dragPos.y } } : n,
+  );
   const nodes: Node[] = ghostPos
     ? [
-        ...storeNodes,
+        ...baseNodes,
         {
           id: GHOST_ID,
           type: "ghostNode",
@@ -76,7 +79,7 @@ export function WhiteboardCanvas() {
           zIndex: -1,
         },
       ]
-    : storeNodes;
+    : baseNodes;
 
   const edges = cellsToEdges(cells);
 
@@ -94,7 +97,10 @@ export function WhiteboardCanvas() {
               Math.round(c.position.y / GRID.cellH) === targetRow,
           );
           if (!occupied) {
-            updateNodePosition(change.id, { x, y });
+            updateNodePosition(change.id, {
+              x: targetCol * GRID.cellW,
+              y: targetRow * GRID.cellH,
+            });
           }
         }
       }
@@ -105,6 +111,7 @@ export function WhiteboardCanvas() {
   const onNodeDrag = useCallback(
     (_: React.MouseEvent, node: Node) => {
       if (node.id === GHOST_ID) return;
+      setDragPos({ id: node.id, x: node.position.x, y: node.position.y });
       const tx = Math.round(node.position.x / GRID.cellW) * GRID.cellW;
       const ty = Math.round(node.position.y / GRID.cellH) * GRID.cellH;
       setGhostPos({ x: tx, y: ty });
@@ -114,6 +121,7 @@ export function WhiteboardCanvas() {
 
   const onNodeDragStop = useCallback(() => {
     setGhostPos(null);
+    setDragPos(null);
   }, []);
 
   return (
@@ -125,8 +133,6 @@ export function WhiteboardCanvas() {
         onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}
         nodeTypes={nodeTypes}
-        snapToGrid={true}
-        snapGrid={[GRID.cellW, GRID.cellH]}
         fitView
         fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
         minZoom={0.1}

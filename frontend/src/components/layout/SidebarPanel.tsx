@@ -22,7 +22,7 @@ export function SidebarPanel() {
   if (!open || !cellId || !stateId || !mode) return null;
 
   return (
-    <div className="absolute inset-y-0 right-0 w-[420px] flex flex-col bg-panel border-l border-border shadow-card z-30 overflow-hidden">
+    <div className="absolute inset-y-0 left-0 w-[420px] flex flex-col bg-panel border-r border-border shadow-card z-30 overflow-hidden">
       <header className="flex items-center justify-between gap-3 px-4 py-3 bg-panel2 border-b border-border shrink-0">
         <Label variant="accent" size="sm" tracking="wider" className="flex items-center gap-1.5">
           {mode === "manipulation" ? (

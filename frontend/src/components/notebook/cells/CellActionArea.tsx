@@ -25,18 +25,18 @@ export function CellActionArea({ cellId, stateId }: CellActionAreaProps) {
   };
 
   return (
-    <div className="mt-3 flex items-center gap-2">
+    <div className="mt-3 flex gap-2">
       <Button
         onClick={toggleManipulation}
         variant={isActiveManip ? "primary" : "secondary"}
-        className="rounded-lg"
+        className="rounded-lg flex-1 justify-center"
       >
         <LayoutGrid size={14} /> Manipulation
       </Button>
       <Button
         onClick={toggleVisualization}
         variant={isActiveViz ? "primary" : "secondary"}
-        className="rounded-lg"
+        className="rounded-lg flex-1 justify-center"
       >
         <BarChart3 size={14} /> Visualization
       </Button>

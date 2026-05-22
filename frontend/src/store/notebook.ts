@@ -11,10 +11,10 @@ import type {
   TimelineRange,
 } from "@/types/notebook";
 
-const TABLE_NODE_WIDTH = 860;
-const NODE_HEIGHT = 620;
+const TABLE_NODE_WIDTH = 920;
+const NODE_HEIGHT = 560;
 const H_GAP = 20;
-const V_GAP = 40;
+const V_GAP = 10;
 
 export const GRID = {
   cellW: TABLE_NODE_WIDTH + H_GAP,

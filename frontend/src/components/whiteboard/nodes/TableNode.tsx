@@ -17,7 +17,7 @@ export const TableNode = memo(function TableNode({ data }: NodeProps) {
   const { fitView } = useReactFlow();
 
   return (
-    <div className="w-[860px]">
+    <div className="w-[920px]">
       <Handle type="target" position={Position.Top} id="top" className="!bg-slate-400 !w-2.5 !h-2.5" />
 
       <div className="flex flex-col">

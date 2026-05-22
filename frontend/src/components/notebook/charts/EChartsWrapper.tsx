@@ -13,7 +13,7 @@ export function EChartsWrapper({ spec, onEvents, echartsRef }: EChartsWrapperPro
       ref={echartsRef}
       option={spec}
       notMerge
-      style={{ height: 400, width: "100%" }}
+      style={{ height: 340, width: "100%" }}
       onEvents={onEvents}
     />
   );
