@@ -1,6 +1,6 @@
 import { memo, useRef } from "react";
-import { Handle, Position, type NodeProps, useReactFlow } from "@xyflow/react";
-import { BarChart3, Download, X, Maximize2 } from "lucide-react";
+import { Handle, Position, type NodeProps } from "@xyflow/react";
+import { BarChart3, Download, X } from "lucide-react";
 import ReactECharts from "echarts-for-react";
 import { useNotebookStore } from "@/store/notebook";
 import { useChartFiltering } from "@/hooks/useChartFiltering";
@@ -21,7 +21,6 @@ export const ChartNode = memo(function ChartNode({ data }: NodeProps) {
   const echartsRef = useRef<ReactECharts>(null);
   const deleteSubtree = useNotebookStore((s) => s.deleteSubtree);
   const setStoredTimelineRange = useNotebookStore((s) => s.setChartTimelineRange);
-  const { fitView } = useReactFlow();
 
   const { filterHint, setFilterHint, timelineRange, setTimelineRange, applyFilter, filtering } =
     useChartFiltering(cell.id, cell.opId, cell.timelineRange);
@@ -77,14 +76,6 @@ export const ChartNode = memo(function ChartNode({ data }: NodeProps) {
               {filterHint && !filtering && (
                 <span className="text-[11px] text-textdim whitespace-nowrap">{filterHint}</span>
               )}
-              <SimpleTooltip content="Focus on this node">
-                <button
-                  onClick={() => fitView({ nodes: [{ id: cell.id }], duration: 500, maxZoom: 1 })}
-                  className="text-textmute hover:text-text transition-colors flex items-center justify-center h-6 w-6 rounded-md hover:bg-panel2"
-                >
-                  <Maximize2 size={12} />
-                </button>
-              </SimpleTooltip>
               <SimpleTooltip content="Export as PNG">
                 <button
                   onClick={exportPng}

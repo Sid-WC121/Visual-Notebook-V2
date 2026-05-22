@@ -21,6 +21,46 @@ export const GRID = {
   cellH: NODE_HEIGHT + V_GAP,
 } as const;
 
+// Slot column offset for child index i: 0, +1, -1, +2, -2, ...
+function slotColOffset(i: number): number {
+  if (i === 0) return 0;
+  return (i % 2 === 1 ? 1 : -1) * Math.ceil(i / 2);
+}
+
+// Width (in grid columns) of a subtree rooted at nodeId
+function subtreeWidth(cells: CellData[], nodeId: string): number {
+  const children = cells.filter((c) => c.parentId === nodeId);
+  if (children.length === 0) return 1;
+  return children.reduce((sum, c) => sum + subtreeWidth(cells, c.id), 0);
+}
+
+// Lay out a subtree left-to-right, parent centered-ish above children (grid-aligned).
+// leftX: leftmost available pixel (grid-aligned), baseY: Y pixel for this node.
+// Writes into `positions`, returns total width used in grid columns.
+function layoutSubtree(
+  cells: CellData[],
+  nodeId: string,
+  leftX: number,
+  baseY: number,
+  positions: Map<string, NodePosition>,
+): number {
+  const children = cells.filter((c) => c.parentId === nodeId);
+  if (children.length === 0) {
+    positions.set(nodeId, { x: leftX, y: baseY });
+    return 1;
+  }
+  let curX = leftX;
+  for (const child of children) {
+    const w = layoutSubtree(cells, child.id, curX, baseY + GRID.cellH, positions);
+    curX += w * GRID.cellW;
+  }
+  const totalWidth = Math.round((curX - leftX) / GRID.cellW);
+  // Place parent at the grid column closest to the center of its children's span
+  const nodeX = leftX + Math.floor((totalWidth - 1) / 2) * GRID.cellW;
+  positions.set(nodeId, { x: nodeX, y: baseY });
+  return totalWidth;
+}
+
 export function nextChildPosition(
   cells: CellData[],
   parentId: string,
@@ -29,19 +69,21 @@ export function nextChildPosition(
   const parent = cells.find((c) => c.id === parentId);
   if (!parent) return { x: 0, y: 0 };
 
-  // All children (table and chart) share the same row and the same
-  // balanced left/right spread: n=0→center, n=1→right, n=2→left, …
-  const n = cells.filter((c) => c.parentId === parentId).length;
-  const step = TABLE_NODE_WIDTH + H_GAP;
-  let offsetX = 0;
-  if (n > 0) {
-    const direction = n % 2 === 1 ? 1 : -1;
-    offsetX = direction * Math.ceil(n / 2) * step;
+  const parentCol = Math.round(parent.position.x / GRID.cellW);
+  const childRow = Math.round(parent.position.y / GRID.cellH) + 1;
+
+  // Build set of all currently occupied (col, row) slots
+  const occupied = new Set(
+    cells.map((c) => `${Math.round(c.position.x / GRID.cellW)},${Math.round(c.position.y / GRID.cellH)}`),
+  );
+
+  // Scan slots in order (center, right, left, …) and return the first free one
+  for (let i = 0; ; i++) {
+    const col = parentCol + slotColOffset(i);
+    if (!occupied.has(`${col},${childRow}`)) {
+      return { x: col * GRID.cellW, y: childRow * GRID.cellH };
+    }
   }
-  return {
-    x: parent.position.x + offsetX,
-    y: parent.position.y + NODE_HEIGHT + V_GAP,
-  };
 }
 
 interface NotebookState {
@@ -69,6 +111,9 @@ interface NotebookState {
   ) => Promise<void>;
 
   setChartTimelineRange: (cellId: string, range: TimelineRange | null) => void;
+
+  formatTree: () => void;
+  centerAndAlign: (nodeId: string) => void;
 }
 
 export const useNotebookStore = create<NotebookState>()(
@@ -187,6 +232,66 @@ export const useNotebookStore = create<NotebookState>()(
             cell.type === "chart" && cell.id === cellId ? { ...cell, timelineRange: range } : cell,
           ),
         })),
+
+      formatTree: () => {
+        const cells = get().cells;
+        const roots = cells.filter((c) => c.parentId === null);
+        const positions = new Map<string, NodePosition>();
+        for (const root of roots) {
+          const rootX = Math.round(root.position.x / GRID.cellW) * GRID.cellW;
+          const rootY = Math.round(root.position.y / GRID.cellH) * GRID.cellH;
+          const tw = subtreeWidth(cells, root.id);
+          // leftX so that layoutSubtree places the root exactly at rootX
+          const leftX = rootX - Math.floor((tw - 1) / 2) * GRID.cellW;
+          layoutSubtree(cells, root.id, leftX, rootY, positions);
+        }
+        set((s) => ({
+          cells: s.cells.map((c) => {
+            const pos = positions.get(c.id);
+            return pos ? { ...c, position: pos } : c;
+          }),
+        }));
+      },
+
+      centerAndAlign: (nodeId) => {
+        const cells = get().cells;
+        const target = cells.find((c) => c.id === nodeId);
+        if (!target) return;
+
+        // Walk up to collect ancestor chain [root, ..., parent]
+        const ancestors: CellData[] = [];
+        let cur: CellData = target;
+        while (cur.parentId !== null) {
+          const parent = cells.find((c) => c.id === cur.parentId);
+          if (!parent) break;
+          ancestors.unshift(parent);
+          cur = parent;
+        }
+
+        const spineX = target.position.x;
+        const targetY = target.position.y;
+        const positions = new Map<string, NodePosition>();
+
+        // Stack ancestors directly above target at equal vertical spacing
+        ancestors.forEach((anc, i) => {
+          positions.set(anc.id, {
+            x: spineX,
+            y: targetY + (i - ancestors.length) * GRID.cellH,
+          });
+        });
+
+        // Re-layout target's full subtree centered on spineX
+        const tw = subtreeWidth(cells, nodeId);
+        const leftX = spineX - Math.floor((tw - 1) / 2) * GRID.cellW;
+        layoutSubtree(cells, nodeId, leftX, targetY, positions);
+
+        set((s) => ({
+          cells: s.cells.map((c) => {
+            const pos = positions.get(c.id);
+            return pos ? { ...c, position: pos } : c;
+          }),
+        }));
+      },
     }),
     {
       name: "va-notebook",

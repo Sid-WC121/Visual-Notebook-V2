@@ -1,6 +1,6 @@
 import { memo } from "react";
-import { Handle, Position, type NodeProps, useReactFlow } from "@xyflow/react";
-import { Database, Table, Download, X, Maximize2 } from "lucide-react";
+import { Handle, Position, type NodeProps } from "@xyflow/react";
+import { Database, Table, Download, X } from "lucide-react";
 import { useNotebookStore } from "@/store/notebook";
 import { TablePreview } from "@/components/notebook/data/TablePreview";
 import { CellActionArea } from "@/components/notebook/cells/CellActionArea";
@@ -14,7 +14,6 @@ export const TableNode = memo(function TableNode({ data }: NodeProps) {
   const cell = data as unknown as TableCellData;
   const isRoot = cell.parentId === null;
   const deleteSubtree = useNotebookStore((s) => s.deleteSubtree);
-  const { fitView } = useReactFlow();
 
   return (
     <div className="w-[920px]">
@@ -35,14 +34,6 @@ export const TableNode = memo(function TableNode({ data }: NodeProps) {
               <span className="font-mono text-[11px] text-textdim whitespace-nowrap">
                 {formatCount(cell.rowCount, "row")}
               </span>
-              <SimpleTooltip content="Focus on this node">
-                <button
-                  onClick={() => fitView({ nodes: [{ id: cell.id }], duration: 500, maxZoom: 1 })}
-                  className="text-textmute hover:text-text transition-colors flex items-center justify-center h-6 w-6 rounded-md hover:bg-panel2"
-                >
-                  <Maximize2 size={12} />
-                </button>
-              </SimpleTooltip>
               <SimpleTooltip content="Export this state as CSV">
                 <a
                   href={`/api/export?state_id=${cell.stateId}`}

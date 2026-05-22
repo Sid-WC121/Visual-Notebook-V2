@@ -1,9 +1,11 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ReactFlow,
   Controls,
   MiniMap,
   MarkerType,
+  useReactFlow,
   type Node,
   type Edge,
   type NodeChange,
@@ -22,6 +24,42 @@ const nodeTypes = {
   chartNode: ChartNode,
   ghostNode: GhostNode,
 };
+
+// Node dimensions (must match the w-[920px] and h in the node components)
+const NODE_W = 920;
+const NODE_H = 560;
+
+type ReactFlowActions = {
+  fitView: (opts?: { duration?: number }) => void;
+  setCenter: (x: number, y: number, opts?: { zoom?: number; duration?: number }) => void;
+  getNode: (id: string) => { position: { x: number; y: number } } | undefined;
+};
+
+type ContextMenuState = { x: number; y: number; nodeId: string | null };
+
+// Bridge rendered inside <ReactFlow> to keep actions ref fresh.
+function ReactFlowBridge({ actionsRef }: { actionsRef: React.MutableRefObject<ReactFlowActions | null> }) {
+  const { fitView, setCenter, getNode } = useReactFlow();
+  actionsRef.current = { fitView, setCenter, getNode } as ReactFlowActions;
+  return null;
+}
+
+// Zoom the viewport onto a specific node using setCenter + calculated zoom.
+// More reliable than fitView({ nodes: [...] }) across ReactFlow versions.
+function zoomToNode(
+  rf: ReactFlowActions,
+  nodeId: string,
+  duration = 500,
+) {
+  const node = rf.getNode(nodeId);
+  if (!node) return;
+  const container = document.querySelector(".react-flow");
+  const rect = container?.getBoundingClientRect();
+  const viewW = rect?.width ?? 1024;
+  const viewH = rect?.height ?? 700;
+  const zoom = Math.min(viewW / (NODE_W * 1.15), viewH / (NODE_H * 1.15), 1);
+  rf.setCenter(node.position.x + NODE_W / 2, node.position.y + NODE_H / 2, { zoom, duration });
+}
 
 function cellsToNodes(cells: CellData[]): Node[] {
   return cells.map((cell) => ({
@@ -60,8 +98,13 @@ function cellsToEdges(cells: CellData[]): Edge[] {
 export function WhiteboardCanvas() {
   const cells = useNotebookStore((s) => s.cells);
   const updateNodePosition = useNotebookStore((s) => s.updateNodePosition);
+  const formatTree = useNotebookStore((s) => s.formatTree);
+  const centerAndAlign = useNotebookStore((s) => s.centerAndAlign);
+
   const [ghostPos, setGhostPos] = useState<{ x: number; y: number } | null>(null);
   const [dragPos, setDragPos] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const actionsRef = useRef<ReactFlowActions | null>(null);
 
   const baseNodes = cellsToNodes(cells).map((n) =>
     dragPos?.id === n.id ? { ...n, position: { x: dragPos.x, y: dragPos.y } } : n,
@@ -124,6 +167,18 @@ export function WhiteboardCanvas() {
     setDragPos(null);
   }, []);
 
+  const onNodeContextMenu = useCallback((e: React.MouseEvent, node: Node) => {
+    e.preventDefault();
+    setContextMenu({ x: e.clientX, y: e.clientY, nodeId: node.id });
+  }, []);
+
+  const onPaneContextMenu = useCallback((e: React.MouseEvent | MouseEvent) => {
+    e.preventDefault();
+    setContextMenu({ x: (e as React.MouseEvent).clientX, y: (e as React.MouseEvent).clientY, nodeId: null });
+  }, []);
+
+  const closeMenu = useCallback(() => setContextMenu(null), []);
+
   return (
     <div className="w-full h-full">
       <ReactFlow
@@ -132,6 +187,10 @@ export function WhiteboardCanvas() {
         onNodesChange={onNodesChange}
         onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}
+        onNodeContextMenu={onNodeContextMenu}
+        onPaneContextMenu={onPaneContextMenu}
+        onPaneClick={closeMenu}
+        onNodeClick={closeMenu}
         nodeTypes={nodeTypes}
         fitView
         fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
@@ -139,6 +198,7 @@ export function WhiteboardCanvas() {
         maxZoom={2}
         deleteKeyCode={null}
       >
+        <ReactFlowBridge actionsRef={actionsRef} />
         <Controls position="bottom-left" />
         <MiniMap
           position="bottom-right"
@@ -152,6 +212,63 @@ export function WhiteboardCanvas() {
           maskColor="rgba(241,245,249,0.7)"
         />
       </ReactFlow>
+
+      {contextMenu &&
+        createPortal(
+          <>
+            {/* Backdrop to close menu on outside click */}
+            <div className="fixed inset-0 z-[9998]" onClick={closeMenu} />
+            <div
+              className="fixed z-[9999] bg-panel border border-border rounded-lg shadow-lg py-1 min-w-[180px] text-sm"
+              style={{ left: contextMenu.x, top: contextMenu.y }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {contextMenu.nodeId !== null ? (
+                <>
+                  <button
+                    className="w-full px-3 py-1.5 text-left text-text hover:bg-panel2 transition-colors"
+                    onClick={() => {
+                      const rf = actionsRef.current;
+                      const nodeId = contextMenu.nodeId!;
+                      closeMenu();
+                      if (rf) zoomToNode(rf, nodeId);
+                    }}
+                  >
+                    Focus
+                  </button>
+                  <button
+                    className="w-full px-3 py-1.5 text-left text-text hover:bg-panel2 transition-colors"
+                    onClick={() => {
+                      const rf = actionsRef.current;
+                      const nodeId = contextMenu.nodeId!;
+                      closeMenu();
+                      centerAndAlign(nodeId);
+                      setTimeout(() => {
+                        if (rf) zoomToNode(rf, nodeId);
+                      }, 80);
+                    }}
+                  >
+                    Focus and Align
+                  </button>
+                </>
+              ) : (
+                <button
+                  className="w-full px-3 py-1.5 text-left text-text hover:bg-panel2 transition-colors"
+                  onClick={() => {
+                    closeMenu();
+                    formatTree();
+                    setTimeout(() => {
+                      actionsRef.current?.fitView({ duration: 500 });
+                    }, 80);
+                  }}
+                >
+                  Format Tree
+                </button>
+              )}
+            </div>
+          </>,
+          document.body,
+        )}
     </div>
   );
 }
