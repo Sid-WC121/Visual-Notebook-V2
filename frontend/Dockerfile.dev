@@ -1,0 +1,17 @@
+# Frontend dev image — Vite served via `npm run dev`.
+# For production you'd swap this for a multi-stage `npm run build` + nginx,
+# but the assignment workflow expects HMR so dev is the simpler default.
+
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+
+EXPOSE 5173
+
+# `--host 0.0.0.0` makes Vite listen outside the container.
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]

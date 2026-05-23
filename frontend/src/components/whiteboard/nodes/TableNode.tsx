@@ -7,6 +7,7 @@ import { CellActionArea } from "@/components/notebook/cells/CellActionArea";
 import { LineageTrail } from "@/components/ui/LineageTrail";
 import { SimpleTooltip } from "@/components/ui/Tooltip";
 import { Label } from "@/components/ui/Label";
+import { NodeActions } from "@/components/whiteboard/nodes/NodeActions";
 import { formatCount } from "@/utils/format";
 import type { TableCellData } from "@/types/notebook";
 
@@ -30,7 +31,7 @@ export const TableNode = memo(function TableNode({ data }: NodeProps) {
               <div className="w-px h-3 bg-border shrink-0" />
               <LineageTrail lineage={cell.lineage} />
             </div>
-            <div className="flex items-center gap-3 ml-auto shrink-0">
+            <div className="flex items-center gap-2 ml-auto shrink-0">
               <span className="font-mono text-[11px] text-textdim whitespace-nowrap">
                 {formatCount(cell.rowCount, "row")}
               </span>
@@ -43,6 +44,7 @@ export const TableNode = memo(function TableNode({ data }: NodeProps) {
                   <Download size={12} /> CSV
                 </a>
               </SimpleTooltip>
+              <NodeActions nodeId={cell.id} />
               {!isRoot && (
                 <SimpleTooltip content="Delete this cell and all cells below">
                   <button

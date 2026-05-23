@@ -11,6 +11,7 @@ import { CellActionArea } from "@/components/notebook/cells/CellActionArea";
 import { LineageTrail } from "@/components/ui/LineageTrail";
 import { SimpleTooltip } from "@/components/ui/Tooltip";
 import { Label } from "@/components/ui/Label";
+import { NodeActions } from "@/components/whiteboard/nodes/NodeActions";
 import { FILTER_HINTS } from "@/constants/charts";
 import { buildInteractiveSpec } from "@/utils/charts";
 import type { ChartCellData } from "@/types/notebook";
@@ -69,7 +70,7 @@ export const ChartNode = memo(function ChartNode({ data }: NodeProps) {
               <div className="w-px h-3 bg-border shrink-0" />
               <LineageTrail lineage={cell.lineage} />
             </div>
-            <div className="flex items-center gap-3 ml-auto shrink-0">
+            <div className="flex items-center gap-2 ml-auto shrink-0">
               {filtering && (
                 <span className="text-[11px] text-textmute animate-pulse whitespace-nowrap">Filtering…</span>
               )}
@@ -84,6 +85,7 @@ export const ChartNode = memo(function ChartNode({ data }: NodeProps) {
                   <Download size={12} /> PNG
                 </button>
               </SimpleTooltip>
+              <NodeActions nodeId={cell.id} />
               <SimpleTooltip content="Delete this cell and all cells below">
                 <button
                   onClick={() => deleteSubtree(cell.id)}

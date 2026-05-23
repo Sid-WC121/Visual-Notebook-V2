@@ -1,0 +1,33 @@
+# Build artefacts
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+*.egg-info
+.pytest_cache
+.mypy_cache
+.hypothesis
+.coverage
+
+# Virtual envs (we re-create inside the image via uv sync)
+.venv
+venv
+
+# Frontend artefacts
+node_modules
+frontend/dist
+frontend/.vite
+
+# OS / editor cruft
+.DS_Store
+.idea
+.vscode
+*.swp
+
+# VCS
+.git
+.gitignore
+
+# Docs / non-runtime files
+docs/*.pdf
+docs/*.html
