@@ -24,6 +24,26 @@ import {
   Sigma,
   Tags,
   GitBranch,
+  // Sprint A
+  RefreshCw,
+  Droplets,
+  Copy,
+  Dices,
+  Calculator,
+  // Sprint B — string
+  CaseUpper,
+  CaseLower,
+  Scissors,
+  Replace,
+  TextSelect,
+  Ruler,
+  Split,
+  // Sprint B — date
+  ChevronsDown,
+  Hourglass,
+  CalendarPlus,
+  // Sprint E
+  MapPin,
 } from "lucide-react";
 
 export const DATA_OP_ICONS: Record<string, React.ReactNode> = {
@@ -41,10 +61,34 @@ export const DATA_OP_ICONS: Record<string, React.ReactNode> = {
   keep_rows_any_null: React.createElement(Table, { size: 14 }),
   group_by: React.createElement(Package, { size: 14 }),
   derive_datetime_part: React.createElement(CalendarClock, { size: 14 }),
+  create_column: React.createElement(Calculator, { size: 14 }),
+  date_floor: React.createElement(ChevronsDown, { size: 14 }),
+  date_diff: React.createElement(Hourglass, { size: 14 }),
+  date_offset: React.createElement(CalendarPlus, { size: 14 }),
+  // Legacy derive icons kept so old persisted notebooks render with a sensible
+  // icon even though the ops themselves were removed from the registry.
   derive_difference: React.createElement(Minus, { size: 14 }),
   derive_sum: React.createElement(Sigma, { size: 14 }),
   recode_values: React.createElement(Tags, { size: 14 }),
   derive_conditional_value: React.createElement(GitBranch, { size: 14 }),
+  // String ops
+  str_upper: React.createElement(CaseUpper, { size: 14 }),
+  str_lower: React.createElement(CaseLower, { size: 14 }),
+  str_trim: React.createElement(Scissors, { size: 14 }),
+  str_length: React.createElement(Ruler, { size: 14 }),
+  str_replace: React.createElement(Replace, { size: 14 }),
+  str_substring: React.createElement(TextSelect, { size: 14 }),
+  str_split: React.createElement(Split, { size: 14 }),
+  // Data cleanup
+  cast_column: React.createElement(RefreshCw, { size: 14 }),
+  fill_null: React.createElement(Droplets, { size: 14 }),
+  drop_duplicates: React.createElement(Copy, { size: 14 }),
+  sample_rows: React.createElement(Dices, { size: 14 }),
+  // Geo
+  filter_geo_area: React.createElement(MapPin, { size: 14 }),
+  // Reshape
+  pivot_wider: React.createElement(Table, { size: 14 }),
+  unpivot_longer: React.createElement(Rows3, { size: 14 }),
   // Join family
   join_inner: React.createElement(Combine, { size: 14 }),
   join_left: React.createElement(Link2, { size: 14 }),

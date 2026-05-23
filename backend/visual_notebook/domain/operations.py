@@ -249,50 +249,6 @@ def _derive_datetime_part(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     return lf.with_columns(exprs[part].alias(out))
 
 
-def _derive_difference(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
-    schema = lf.collect_schema()
-    left = p["left"]
-    right = p["right"]
-    _require_column(schema, left, "First field")
-    _require_column(schema, right, "Second field")
-    out = _new_column_name(schema, p, f"{left}_minus_{right}")
-    left_dtype = schema[left]
-    right_dtype = schema[right]
-
-    if left_dtype.is_temporal() and right_dtype.is_temporal():
-        seconds = (pl.col(left) - pl.col(right)).dt.total_seconds()
-        unit = p.get("unit") or "seconds"
-        if unit == "seconds":
-            expr = seconds
-        elif unit == "minutes":
-            expr = seconds / 60
-        elif unit == "hours":
-            expr = seconds / 3600
-        elif unit == "days":
-            expr = seconds / 86400
-        else:
-            raise ValueError(f"Unknown duration unit: {unit!r}")
-        return lf.with_columns(expr.alias(out))
-
-    if left_dtype.is_numeric() and right_dtype.is_numeric():
-        return lf.with_columns((pl.col(left) - pl.col(right)).alias(out))
-
-    raise ValueError("Difference needs two number fields or two date/time fields.")
-
-
-def _derive_sum(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
-    schema = lf.collect_schema()
-    cols = p.get("columns") or []
-    if len(cols) < 2:
-        raise ValueError("Pick at least two fields to add.")
-    for col in cols:
-        _require_column(schema, col)
-        if not schema[col].is_numeric():
-            raise ValueError(f"Field {col!r} is not numeric.")
-    out = _new_column_name(schema, p, "sum")
-    return lf.with_columns(pl.sum_horizontal([pl.col(c) for c in cols]).alias(out))
-
-
 def _parse_mapping_pairs(text: str) -> dict[str, str]:
     mapping: dict[str, str] = {}
     for raw_line in text.splitlines():
@@ -353,6 +309,383 @@ def _derive_conditional_value(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
         .then(pl.lit(then_value))
         .otherwise(pl.lit(else_value))
         .alias(out)
+    )
+
+
+_DTYPE_MAP: dict[str, pl.DataType] = {
+    "Int64": pl.Int64,
+    "Float64": pl.Float64,
+    "Utf8": pl.Utf8,
+    "Boolean": pl.Boolean,
+    "Date": pl.Date,
+    "Datetime": pl.Datetime,
+}
+
+
+def _cast_column(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    col = p["column"]
+    _require_column(schema, col)
+    target = p.get("target_dtype")
+    if target not in _DTYPE_MAP:
+        raise ValueError(f"Unknown target type: {target!r}")
+    target_dtype = _DTYPE_MAP[target]
+    # strict=False so unparseable values become null instead of raising.
+    return lf.with_columns(pl.col(col).cast(target_dtype, strict=False))
+
+
+def _fill_null(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    col = p["column"]
+    _require_column(schema, col)
+    strategy = (p.get("strategy") or "constant").strip()
+    expr = pl.col(col)
+    if strategy == "constant":
+        raw = p.get("value")
+        if raw is None or (isinstance(raw, str) and raw.strip() == ""):
+            raise ValueError("Constant strategy requires a value.")
+        value = _parse_for_dtype(raw, schema[col])
+        return lf.with_columns(expr.fill_null(pl.lit(value)))
+    if strategy == "mean":
+        if not schema[col].is_numeric():
+            raise ValueError("Mean fill requires a numeric column.")
+        return lf.with_columns(expr.fill_null(expr.mean()))
+    if strategy == "median":
+        if not schema[col].is_numeric():
+            raise ValueError("Median fill requires a numeric column.")
+        return lf.with_columns(expr.fill_null(expr.median()))
+    if strategy == "mode":
+        # Mode returns a list — take the first.
+        return lf.with_columns(expr.fill_null(expr.mode().first()))
+    if strategy == "forward":
+        return lf.with_columns(expr.forward_fill())
+    if strategy == "backward":
+        return lf.with_columns(expr.backward_fill())
+    raise ValueError(f"Unknown fill strategy: {strategy!r}")
+
+
+def _drop_duplicates(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    cols = p.get("columns") or []
+    if not cols:
+        return lf.unique(maintain_order=True)
+    schema = lf.collect_schema()
+    missing = [c for c in cols if c not in schema]
+    if missing:
+        raise ValueError(f"Column(s) not found: {', '.join(missing)}")
+    return lf.unique(subset=cols, maintain_order=True)
+
+
+def _sample_rows(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    method = (p.get("method") or "count").strip()
+    seed_raw = p.get("seed")
+    try:
+        seed = int(seed_raw) if seed_raw not in (None, "") else None
+    except (TypeError, ValueError):
+        seed = None
+    df = lf.collect()
+    if method == "count":
+        n_raw = p.get("n")
+        if n_raw is None or (isinstance(n_raw, str) and not str(n_raw).strip()):
+            raise ValueError("Sample requires an N value.")
+        n = int(n_raw)
+        if n < 1:
+            raise ValueError("N must be at least 1.")
+        n = min(n, df.height)
+        sampled = df.sample(n=n, seed=seed)
+    elif method == "fraction":
+        f_raw = p.get("fraction")
+        try:
+            f = float(f_raw)
+        except (TypeError, ValueError):
+            raise ValueError("Fraction must be a number between 0 and 1.")
+        if not (0 < f <= 1):
+            raise ValueError("Fraction must be between 0 (exclusive) and 1 (inclusive).")
+        sampled = df.sample(fraction=f, seed=seed)
+    else:
+        raise ValueError(f"Unknown sample method: {method!r}")
+    return sampled.lazy()
+
+
+def _create_column(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    """Unified math / concat over multiple input columns."""
+    schema = lf.collect_schema()
+    out = _new_column_name(schema, p, "new_field")
+    inputs = p.get("inputs") or []
+    if len(inputs) < 2:
+        raise ValueError("Create column needs at least two source fields.")
+    for c in inputs:
+        _require_column(schema, c)
+    op = (p.get("operator") or "+").strip()
+
+    if op == "concat":
+        # Cast all sources to Utf8, join with separator.
+        sep = p.get("separator")
+        sep = "" if sep is None else str(sep)
+        parts: list[pl.Expr] = []
+        for i, c in enumerate(inputs):
+            if i > 0 and sep:
+                parts.append(pl.lit(sep))
+            parts.append(pl.col(c).cast(pl.Utf8))
+        expr = pl.concat_str(parts, ignore_nulls=False)
+        return lf.with_columns(expr.alias(out))
+
+    # Arithmetic — require numeric inputs.
+    for c in inputs:
+        if not schema[c].is_numeric():
+            raise ValueError(f"Field {c!r} is not numeric — required for {op}.")
+    expr: pl.Expr = pl.col(inputs[0])
+    for c in inputs[1:]:
+        right = pl.col(c)
+        if op == "+":
+            expr = expr + right
+        elif op == "-":
+            expr = expr - right
+        elif op == "*":
+            expr = expr * right
+        elif op == "/":
+            expr = expr / right
+        elif op == "%":
+            expr = expr % right
+        else:
+            raise ValueError(f"Unknown operator: {op!r}")
+    return lf.with_columns(expr.alias(out))
+
+
+# ---------- String column ops ----------
+
+
+def _str_target_name(schema: pl.Schema, p: dict, col: str, suffix: str) -> str:
+    """Either `new_name` from params, or replace `col` in-place if blank."""
+    name = (p.get("new_name") or "").strip()
+    if not name:
+        return col  # in-place
+    if name != col and name in schema:
+        raise ValueError(f"Field {name!r} already exists. Pick another name.")
+    return name or f"{col}_{suffix}"
+
+
+def _str_unary(lf: pl.LazyFrame, p: dict, fn: Callable[[pl.Expr], pl.Expr], suffix: str) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    col = p["column"]
+    _require_column(schema, col)
+    out = _str_target_name(schema, p, col, suffix)
+    return lf.with_columns(fn(pl.col(col).cast(pl.Utf8)).alias(out))
+
+
+def _str_upper(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    return _str_unary(lf, p, lambda e: e.str.to_uppercase(), "upper")
+
+
+def _str_lower(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    return _str_unary(lf, p, lambda e: e.str.to_lowercase(), "lower")
+
+
+def _str_trim(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    return _str_unary(lf, p, lambda e: e.str.strip_chars(), "trim")
+
+
+def _str_length(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    col = p["column"]
+    _require_column(schema, col)
+    out = _new_column_name(schema, p, f"{col}_length")
+    return lf.with_columns(pl.col(col).cast(pl.Utf8).str.len_chars().alias(out))
+
+
+def _str_replace(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    col = p["column"]
+    _require_column(schema, col)
+    pattern = p.get("pattern")
+    if pattern is None or (isinstance(pattern, str) and pattern == ""):
+        raise ValueError("Replace needs a pattern.")
+    replacement = p.get("replacement")
+    replacement = "" if replacement is None else str(replacement)
+    mode = (p.get("mode") or "literal").strip()
+    out = _str_target_name(schema, p, col, "replaced")
+    return lf.with_columns(
+        pl.col(col).cast(pl.Utf8).str.replace_all(str(pattern), replacement, literal=(mode == "literal")).alias(out)
+    )
+
+
+def _str_substring(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    col = p["column"]
+    _require_column(schema, col)
+    start = int(p.get("start", 0) or 0)
+    length_raw = p.get("length")
+    length = int(length_raw) if length_raw not in (None, "") else None
+    out = _new_column_name(schema, p, f"{col}_substring")
+    expr = pl.col(col).cast(pl.Utf8).str.slice(start, length)
+    return lf.with_columns(expr.alias(out))
+
+
+def _str_split(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    col = p["column"]
+    _require_column(schema, col)
+    delim = p.get("delimiter")
+    if not delim:
+        raise ValueError("Split needs a delimiter.")
+    n_raw = p.get("max_splits")
+    try:
+        max_splits = int(n_raw) if n_raw not in (None, "") else 0
+    except (TypeError, ValueError):
+        max_splits = 0
+    if max_splits <= 0:
+        # Return as a list column — user can explode later if desired.
+        out = _new_column_name(schema, p, f"{col}_parts")
+        return lf.with_columns(pl.col(col).cast(pl.Utf8).str.split(str(delim)).alias(out))
+    # Fixed N — produce that many columns using split_exact (extends with nulls).
+    base = p.get("new_name") or f"{col}_part"
+    base = str(base).strip() or f"{col}_part"
+    if any(f"{base}_{i + 1}" in schema for i in range(max_splits)):
+        raise ValueError(f"One of {base}_1..{base}_{max_splits} already exists.")
+    parts = pl.col(col).cast(pl.Utf8).str.split_exact(str(delim), max_splits - 1)
+    exprs = [parts.struct.field(f"field_{i}").alias(f"{base}_{i + 1}") for i in range(max_splits)]
+    return lf.with_columns(exprs)
+
+
+# ---------- DateTime ops ----------
+
+
+_DATE_TRUNCATE_MAP = {
+    "minute": "1m",
+    "hour": "1h",
+    "day": "1d",
+    "week": "1w",
+    "month": "1mo",
+    "quarter": "1q",
+    "year": "1y",
+}
+
+
+def _date_floor(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    col = p["column"]
+    _require_column(schema, col)
+    if not schema[col].is_temporal():
+        raise ValueError("Pick a date/time field.")
+    unit = (p.get("unit") or "day").strip()
+    if unit not in _DATE_TRUNCATE_MAP:
+        raise ValueError(f"Unknown unit: {unit!r}")
+    interval = _DATE_TRUNCATE_MAP[unit]
+    out = _str_target_name(schema, p, col, f"floor_{unit}")
+    return lf.with_columns(pl.col(col).dt.truncate(interval).alias(out))
+
+
+def _date_diff(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    left = p["left"]
+    right = p["right"]
+    _require_column(schema, left, "First field")
+    _require_column(schema, right, "Second field")
+    if not (schema[left].is_temporal() and schema[right].is_temporal()):
+        raise ValueError("Date diff needs two date/time fields.")
+    unit = (p.get("unit") or "days").strip()
+    out = _new_column_name(schema, p, f"{left}_minus_{right}")
+    seconds = (pl.col(left) - pl.col(right)).dt.total_seconds()
+    divisors = {"seconds": 1, "minutes": 60, "hours": 3600, "days": 86400}
+    if unit not in divisors:
+        raise ValueError(f"Unknown duration unit: {unit!r}")
+    expr = seconds / divisors[unit] if divisors[unit] != 1 else seconds
+    return lf.with_columns(expr.alias(out))
+
+
+_DATE_OFFSET_SUFFIX = {"days": "d", "weeks": "w", "months": "mo", "years": "y"}
+
+
+def _date_offset(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    col = p["column"]
+    _require_column(schema, col)
+    if not schema[col].is_temporal():
+        raise ValueError("Pick a date/time field.")
+    amount_raw = p.get("amount", 1)
+    try:
+        amount = int(amount_raw)
+    except (TypeError, ValueError):
+        raise ValueError("Amount must be an integer.")
+    unit = (p.get("unit") or "days").strip()
+    suffix = _DATE_OFFSET_SUFFIX.get(unit)
+    if suffix is None:
+        raise ValueError(f"Unknown unit: {unit!r}")
+    out = _new_column_name(schema, p, f"{col}_offset")
+    return lf.with_columns(pl.col(col).dt.offset_by(f"{amount}{suffix}").alias(out))
+
+
+# ---------- Geo filter ----------
+
+
+def _pivot_wider(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    """Long → wide. `on` column's distinct values become new columns,
+    `values` get aggregated into the cells, keyed by the `index` columns.
+    Polars `pivot` is eager-only, so we materialise and re-wrap as lazy."""
+    schema = lf.collect_schema()
+    index_cols = p.get("index") or []
+    on_col = p.get("on")
+    values_col = p.get("values")
+    agg = (p.get("aggregate") or "sum").strip()
+    if not index_cols:
+        raise ValueError("Pivot needs at least one index column.")
+    if not on_col:
+        raise ValueError("Pick a column to expand (its values become new columns).")
+    if not values_col:
+        raise ValueError("Pick a values column.")
+    _require_column(schema, on_col, "Expand column")
+    _require_column(schema, values_col, "Values column")
+    for c in index_cols:
+        _require_column(schema, c, "Index column")
+    df = lf.collect()
+    pivoted = df.pivot(
+        on=on_col,
+        index=list(index_cols),
+        values=values_col,
+        aggregate_function=agg,  # type: ignore[arg-type]
+    )
+    return pivoted.lazy()
+
+
+def _unpivot_longer(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    """Wide → long. The `on` value columns are stacked into two new
+    columns: `variable_name` (column name) and `value_name` (cell value).
+    `index` columns are kept as-is."""
+    schema = lf.collect_schema()
+    index_cols = p.get("index") or []
+    value_cols = p.get("on") or []
+    variable_name = (p.get("variable_name") or "variable").strip() or "variable"
+    value_name = (p.get("value_name") or "value").strip() or "value"
+    if not value_cols:
+        raise ValueError("Unpivot needs at least one column to stack.")
+    for c in list(index_cols) + list(value_cols):
+        _require_column(schema, c)
+    return lf.unpivot(
+        on=list(value_cols),
+        index=list(index_cols) or None,
+        variable_name=variable_name,
+        value_name=value_name,
+    )
+
+
+def _filter_geo_area(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    schema = lf.collect_schema()
+    lat = p["lat_column"]
+    lon = p["lon_column"]
+    _require_column(schema, lat, "Latitude")
+    _require_column(schema, lon, "Longitude")
+    lat_min = float(p["lat_min"])
+    lat_max = float(p["lat_max"])
+    lon_min = float(p["lon_min"])
+    lon_max = float(p["lon_max"])
+    if lat_min > lat_max:
+        lat_min, lat_max = lat_max, lat_min
+    if lon_min > lon_max:
+        lon_min, lon_max = lon_max, lon_min
+    return lf.filter(
+        (pl.col(lat) >= lat_min)
+        & (pl.col(lat) <= lat_max)
+        & (pl.col(lon) >= lon_min)
+        & (pl.col(lon) <= lon_max)
     )
 
 
@@ -494,16 +827,24 @@ def _union_rows(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
 
 
 def _group_by(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
-    by = p["by"]
+    by_raw = p["by"]
+    # Backward-compat: accept either a single column name (str) or a list.
+    if isinstance(by_raw, str):
+        by_cols = [by_raw] if by_raw else []
+    else:
+        by_cols = list(by_raw or [])
     target = (p.get("target") or "").strip() or None
     agg = p["agg"]
     schema = lf.collect_schema()
 
-    if by not in schema:
-        raise ValueError(f"Group-by column not found: {by!r}")
+    if not by_cols:
+        raise ValueError("Pick at least one column to group by.")
+    missing = [c for c in by_cols if c not in schema]
+    if missing:
+        raise ValueError(f"Group-by column(s) not found: {', '.join(missing)}")
 
     if agg == "count":
-        return lf.group_by(by).agg(pl.len().alias("count")).sort(by)
+        return lf.group_by(by_cols).agg(pl.len().alias("count")).sort(by_cols)
 
     if not target:
         raise ValueError(f"Aggregation '{agg}' requires a target column.")
@@ -526,9 +867,9 @@ def _group_by(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     if agg not in agg_map:
         raise ValueError(f"Unknown aggregation: {agg!r}")
     return (
-        lf.group_by(by)
+        lf.group_by(by_cols)
           .agg(agg_map[agg].alias(f"{target}_{agg}"))
-          .sort(by)
+          .sort(by_cols)
     )
 
 
@@ -595,6 +936,30 @@ OPERATIONS: list[Operation] = [
         ParamSpec("column", "column", "Column"),
         ParamSpec("new_name", "text", "New name"),
     ], _rename_column),
+    Operation("cast_column", "Cast column type", "Data", "data", [
+        ParamSpec("column", "column", "Column"),
+        ParamSpec("target_dtype", "enum", "Target type",
+                  options=["Int64", "Float64", "Utf8", "Boolean", "Date", "Datetime"],
+                  default="Utf8"),
+    ], _cast_column),
+    Operation("fill_null", "Fill nulls in column", "Data", "data", [
+        ParamSpec("column", "column", "Column"),
+        ParamSpec("strategy", "enum", "Strategy",
+                  options=["constant", "mean", "median", "mode", "forward", "backward"],
+                  default="constant"),
+        ParamSpec("value", "text_optional", "Value (constant strategy only)"),
+    ], _fill_null),
+    Operation("drop_duplicates", "Drop duplicate rows", "Data", "data", [
+        ParamSpec("columns", "columns_multi",
+                  "Subset of columns (optional — leave empty for all)"),
+    ], _drop_duplicates),
+    Operation("sample_rows", "Sample random rows", "Data", "data", [
+        ParamSpec("method", "enum", "Method",
+                  options=["count", "fraction"], default="count"),
+        ParamSpec("n", "int", "N (count method)", default=100),
+        ParamSpec("fraction", "number", "Fraction 0–1 (fraction method)", default=0.1),
+        ParamSpec("seed", "int", "Seed (reproducibility)", default=42),
+    ], _sample_rows),
 
     Operation("filter_range", "Keep rows where", "Filter", "data", [
         ParamSpec("column", "column", "Field"),
@@ -639,6 +1004,14 @@ OPERATIONS: list[Operation] = [
             "Restrict to columns (optional — leave empty for all)",
         ),
     ], _keep_rows_any_null),
+    Operation("filter_geo_area", "Keep points in area (bounding box)", "Filter", "data", [
+        ParamSpec("lat_column", "column_numeric", "Latitude column"),
+        ParamSpec("lon_column", "column_numeric", "Longitude column"),
+        ParamSpec("lat_min", "number", "Lat min"),
+        ParamSpec("lat_max", "number", "Lat max"),
+        ParamSpec("lon_min", "number", "Lon min"),
+        ParamSpec("lon_max", "number", "Lon max"),
+    ], _filter_geo_area),
 
     Operation("join_inner", "Inner join", "Join", "data", [
         ParamSpec("secondary_dataset", "secondary_dataset", "With dataset"),
@@ -669,30 +1042,99 @@ OPERATIONS: list[Operation] = [
     ], _union_rows),
 
     Operation("group_by", "Group by + aggregate", "Group", "data", [
-        ParamSpec("by", "column", "Group by"),
+        ParamSpec("by", "columns_multi", "Group by (one or more)"),
         ParamSpec("target", "column", "Target column"),
         ParamSpec("agg", "enum", "Aggregation",
                   options=["count", "sum", "mean", "min", "max"], default="count"),
     ], _group_by),
 
-    Operation("derive_datetime_part", "Create date/time field", "Derive", "data", [
+    Operation("pivot_wider", "Pivot (long → wide)", "Reshape", "data", [
+        ParamSpec("index", "columns_multi", "Index — group key(s) kept as rows"),
+        ParamSpec("on", "column", "Expand — values become new columns"),
+        ParamSpec("values", "column", "Values — go into cells"),
+        ParamSpec("aggregate", "enum", "Aggregation",
+                  options=["sum", "mean", "min", "max", "first", "last", "count"],
+                  default="sum"),
+    ], _pivot_wider),
+    Operation("unpivot_longer", "Unpivot (wide → long)", "Reshape", "data", [
+        ParamSpec("index", "columns_multi", "Index — columns kept as-is"),
+        ParamSpec("on", "columns_multi", "Columns to stack into rows"),
+        ParamSpec("variable_name", "text", "New variable column name", default="variable"),
+        ParamSpec("value_name", "text", "New value column name", default="value"),
+    ], _unpivot_longer),
+
+    Operation("derive_datetime_part", "Create date/time field", "DateTime", "data", [
         ParamSpec("column", "column_temporal", "From field"),
         ParamSpec("part", "enum", "Create",
                   options=["year", "month", "day", "hour", "weekday", "date"],
                   default="year"),
         ParamSpec("new_name", "text", "New field name"),
     ], _derive_datetime_part),
-    Operation("derive_difference", "Create difference", "Derive", "data", [
-        ParamSpec("left", "column", "First field"),
-        ParamSpec("right", "column", "Minus field"),
-        ParamSpec("unit", "enum", "Time unit",
-                  options=["seconds", "minutes", "hours", "days"], default="hours"),
+    Operation("date_floor", "Round date down to unit", "DateTime", "data", [
+        ParamSpec("column", "column_temporal", "From field"),
+        ParamSpec("unit", "enum", "Truncate to",
+                  options=["minute", "hour", "day", "week", "month", "quarter", "year"],
+                  default="day"),
+        ParamSpec("new_name", "text_optional", "New field name (blank = in place)"),
+    ], _date_floor),
+    Operation("date_diff", "Difference between two dates", "DateTime", "data", [
+        ParamSpec("left", "column_temporal", "First date"),
+        ParamSpec("right", "column_temporal", "Minus date"),
+        ParamSpec("unit", "enum", "Unit",
+                  options=["seconds", "minutes", "hours", "days"], default="days"),
         ParamSpec("new_name", "text", "New field name"),
-    ], _derive_difference),
-    Operation("derive_sum", "Create sum", "Derive", "data", [
-        ParamSpec("columns", "columns_numeric_multi", "Fields to add"),
+    ], _date_diff),
+    Operation("date_offset", "Add / subtract time units", "DateTime", "data", [
+        ParamSpec("column", "column_temporal", "From field"),
+        ParamSpec("amount", "int", "Amount (negative = subtract)", default=1),
+        ParamSpec("unit", "enum", "Unit",
+                  options=["days", "weeks", "months", "years"], default="days"),
         ParamSpec("new_name", "text", "New field name"),
-    ], _derive_sum),
+    ], _date_offset),
+    Operation("create_column", "Create column (math / concat)", "Arithmetic", "data", [
+        ParamSpec("new_name", "text", "New field name"),
+        ParamSpec("inputs", "columns_multi", "Source fields (≥ 2)"),
+        ParamSpec("operator", "enum", "Operation",
+                  options=["+", "-", "*", "/", "%", "concat"], default="+"),
+        ParamSpec("separator", "text_optional", "Separator (concat only)"),
+    ], _create_column),
+    Operation("str_upper", "UPPERCASE", "Text", "data", [
+        ParamSpec("column", "column", "Column"),
+        ParamSpec("new_name", "text_optional", "New field name (blank = in place)"),
+    ], _str_upper),
+    Operation("str_lower", "lowercase", "Text", "data", [
+        ParamSpec("column", "column", "Column"),
+        ParamSpec("new_name", "text_optional", "New field name (blank = in place)"),
+    ], _str_lower),
+    Operation("str_trim", "Trim whitespace", "Text", "data", [
+        ParamSpec("column", "column", "Column"),
+        ParamSpec("new_name", "text_optional", "New field name (blank = in place)"),
+    ], _str_trim),
+    Operation("str_length", "String length", "Text", "data", [
+        ParamSpec("column", "column", "Column"),
+        ParamSpec("new_name", "text", "New field name"),
+    ], _str_length),
+    Operation("str_replace", "Find & replace", "Text", "data", [
+        ParamSpec("column", "column", "Column"),
+        ParamSpec("pattern", "text", "Find"),
+        ParamSpec("replacement", "text_optional", "Replace with"),
+        ParamSpec("mode", "enum", "Match mode",
+                  options=["literal", "regex"], default="literal"),
+        ParamSpec("new_name", "text_optional", "New field name (blank = in place)"),
+    ], _str_replace),
+    Operation("str_substring", "Substring (slice)", "Text", "data", [
+        ParamSpec("column", "column", "Column"),
+        ParamSpec("start", "int", "Start index (0-based)", default=0),
+        ParamSpec("length", "int", "Length (chars)", default=10),
+        ParamSpec("new_name", "text", "New field name"),
+    ], _str_substring),
+    Operation("str_split", "Split by delimiter", "Text", "data", [
+        ParamSpec("column", "column", "Column"),
+        ParamSpec("delimiter", "text", "Delimiter"),
+        ParamSpec("max_splits", "int",
+                  "Max splits (0 = list column; N = N columns)", default=0),
+        ParamSpec("new_name", "text_optional", "Base name for split columns"),
+    ], _str_split),
     Operation("recode_values", "Label values", "Data", "data", [
         ParamSpec("column", "column", "Field"),
         ParamSpec("new_name", "text_optional", "New field name (optional)"),
@@ -817,14 +1259,60 @@ def format_description(op: Operation, params: dict) -> str:
             if cols else "Keep rows with any null"
         )
     if op.id == "group_by":
-        return f"Group by {params['by']} → {params['agg']}({params['target']})"
+        by_raw = params.get("by")
+        by_list = [by_raw] if isinstance(by_raw, str) else list(by_raw or [])
+        by_txt = ", ".join(by_list[:3]) + (" …" if len(by_list) > 3 else "")
+        return f"Group by {by_txt} → {params['agg']}({params.get('target') or '*'})"
     if op.id == "derive_datetime_part":
         return f"Create {params['new_name']} from {params['column']} ({params['part']})"
-    if op.id == "derive_difference":
-        return f"Create {params['new_name']} = {params['left']} - {params['right']}"
-    if op.id == "derive_sum":
+    if op.id == "create_column":
+        cols = params.get("inputs") or []
+        opx = params.get("operator", "+")
+        sep = f" {opx} ".replace(" concat ", " ‖ ")
+        return f"Create {params['new_name']} = {sep.join(cols[:4])}{' …' if len(cols) > 4 else ''}"
+    if op.id == "date_floor":
+        return f"Floor {params['column']} to {params.get('unit','day')}"
+    if op.id == "date_diff":
+        return f"{params['new_name']} = {params['left']} − {params['right']} ({params.get('unit','days')})"
+    if op.id == "date_offset":
+        return f"{params['column']} + {params.get('amount',1)} {params.get('unit','days')}"
+    if op.id == "str_upper":
+        return f"UPPER({params['column']})"
+    if op.id == "str_lower":
+        return f"lower({params['column']})"
+    if op.id == "str_trim":
+        return f"trim({params['column']})"
+    if op.id == "str_length":
+        return f"length({params['column']})"
+    if op.id == "str_replace":
+        return f"replace({params['column']}, {params.get('pattern','?')!r})"
+    if op.id == "str_substring":
+        return f"{params['column']}[{params.get('start',0)}:{params.get('length',10)}]"
+    if op.id == "str_split":
+        return f"split {params['column']} by {params.get('delimiter','?')!r}"
+    if op.id == "cast_column":
+        return f"Cast {params['column']} → {params.get('target_dtype','?')}"
+    if op.id == "fill_null":
+        return f"Fill nulls in {params['column']} ({params.get('strategy','?')})"
+    if op.id == "drop_duplicates":
         cols = params.get("columns") or []
-        return f"Create {params['new_name']} = {' + '.join(cols[:4])}{' + …' if len(cols) > 4 else ''}"
+        return f"Drop duplicates ({', '.join(cols[:3])}{' …' if len(cols) > 3 else ''})" if cols else "Drop duplicate rows"
+    if op.id == "sample_rows":
+        m = params.get("method", "count")
+        return f"Sample {params.get('n', '?')} rows" if m == "count" else f"Sample {params.get('fraction', '?')} fraction"
+    if op.id == "filter_geo_area":
+        return f"Area filter on ({params.get('lat_column','?')}, {params.get('lon_column','?')})"
+    if op.id == "pivot_wider":
+        idx = params.get("index") or []
+        idx_txt = ", ".join(idx[:3]) + (" …" if len(idx) > 3 else "")
+        return (
+            f"Pivot {params.get('values','?')} by {params.get('on','?')} "
+            f"(index: {idx_txt}, {params.get('aggregate','sum')})"
+        )
+    if op.id == "unpivot_longer":
+        cols = params.get("on") or []
+        cols_txt = ", ".join(cols[:3]) + (" …" if len(cols) > 3 else "")
+        return f"Unpivot {{{cols_txt}}} → {params.get('variable_name','variable')}/{params.get('value_name','value')}"
     if op.id == "recode_values":
         return f"Label values in {params['column']}"
     if op.id == "derive_conditional_value":

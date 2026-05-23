@@ -104,7 +104,10 @@ export const ChartNode = memo(function ChartNode({ data }: NodeProps) {
               </div>
             )}
             {cell.opId === "viz_map" ? (
-              <MapCanvas payload={cell.spec as unknown as MapPayload} />
+              <MapCanvas
+                payload={cell.spec as unknown as MapPayload}
+                chartId={cell.id}
+              />
             ) : (
               <EChartsWrapper spec={spec} onEvents={onEvents} echartsRef={echartsRef} />
             )}

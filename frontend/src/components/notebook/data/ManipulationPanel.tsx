@@ -8,6 +8,10 @@ import {
   Package,
   ChevronLeft,
   ChevronRight,
+  CalendarDays,
+  Calculator,
+  Type as TextIcon,
+  Table2,
 } from "lucide-react";
 import { useOperations } from "@/hooks/api/useOperations";
 import type { OperationDef } from "@/types/operations";
@@ -28,10 +32,14 @@ type Menu = OperationDef["menu"];
 
 // Display order + icons + 1-liner description for each macro-category.
 const MENU_META: Array<{ id: Menu; icon: React.ReactNode; subtitle: string }> = [
-  { id: "Data", icon: <Settings2 size={16} />, subtitle: "Sort, rename, drop columns" },
+  { id: "Data", icon: <Settings2 size={16} />, subtitle: "Sort, cast, fill nulls, sample" },
   { id: "Filter", icon: <FilterIcon size={16} />, subtitle: "Keep or drop rows" },
-  { id: "Derive", icon: <Sparkles size={16} />, subtitle: "Create new columns" },
+  { id: "Arithmetic", icon: <Calculator size={16} />, subtitle: "Math between numeric columns" },
+  { id: "Text", icon: <TextIcon size={16} />, subtitle: "Uppercase, trim, replace, split" },
+  { id: "DateTime", icon: <CalendarDays size={16} />, subtitle: "Extract parts, diff, offset" },
+  { id: "Derive", icon: <Sparkles size={16} />, subtitle: "Conditional & labelled columns" },
   { id: "Group", icon: <Layers size={16} />, subtitle: "Aggregate by key" },
+  { id: "Reshape", icon: <Table2 size={16} />, subtitle: "Pivot & unpivot tables" },
   { id: "Join", icon: <Combine size={16} />, subtitle: "Combine with another dataset" },
 ];
 

@@ -65,10 +65,12 @@ def test_generic_derive_operations():
         pl.col("end").str.strptime(pl.Datetime, "%Y-%m-%d %H:%M:%S"),
     )
 
-    lf = get_operation("derive_difference").apply(
+    lf = get_operation("date_diff").apply(
         lf, {"left": "end", "right": "start", "unit": "hours", "new_name": "hours"}
     )
-    lf = get_operation("derive_sum").apply(lf, {"columns": ["a", "b"], "new_name": "total"})
+    lf = get_operation("create_column").apply(
+        lf, {"inputs": ["a", "b"], "operator": "+", "new_name": "total"}
+    )
     lf = get_operation("derive_datetime_part").apply(
         lf, {"column": "start", "part": "hour", "new_name": "hour"}
     )
@@ -141,14 +143,14 @@ def test_taxi_quality_pipeline_with_generic_primitives():
         ("filter_range", {"column": "passenger_count", "operator": ">", "compare_to": "value", "value": "0", "max_value": "", "right_column": ""}),
         ("filter_range", {"column": "pickup_latitude", "operator": "between", "compare_to": "value", "value": "38", "max_value": "43", "right_column": ""}),
         ("filter_range", {"column": "pickup_longitude", "operator": "between", "compare_to": "value", "value": "-78", "max_value": "-69", "right_column": ""}),
-        ("derive_difference", {"left": "dropoff_time", "right": "pickup_time", "unit": "hours", "new_name": "duration_hours"}),
+        ("date_diff", {"left": "dropoff_time", "right": "pickup_time", "unit": "hours", "new_name": "duration_hours"}),
         ("filter_range", {"column": "duration_hours", "operator": "between", "compare_to": "value", "value": "0", "max_value": "12", "right_column": ""}),
         ("derive_datetime_part", {"column": "pickup_time", "part": "hour", "new_name": "pickup_hour"}),
         ("derive_conditional_value", {"new_name": "expected_mta_tax", "if_column": "trip_distance", "operator": "<", "compare_to": "value", "if_value": "5", "right_column": "", "then_value": "0.5", "else_value": "0.0"}),
         ("filter_range", {"column": "mta_tax", "operator": "=", "compare_to": "column", "value": "", "max_value": "", "right_column": "expected_mta_tax"}),
         ("derive_conditional_value", {"new_name": "expected_overnight_tax", "if_column": "pickup_hour", "operator": "<", "compare_to": "value", "if_value": "6", "right_column": "", "then_value": "1.0", "else_value": "0.0"}),
         ("filter_range", {"column": "overnight_tax", "operator": "=", "compare_to": "column", "value": "", "max_value": "", "right_column": "expected_overnight_tax"}),
-        ("derive_sum", {"columns": ["fare_amount", "overnight_tax", "mta_tax", "tolls_amount", "improvement_surcharge"], "new_name": "expected_total_amount"}),
+        ("create_column", {"inputs": ["fare_amount", "overnight_tax", "mta_tax", "tolls_amount", "improvement_surcharge"], "operator": "+", "new_name": "expected_total_amount"}),
         ("filter_range", {"column": "total_amount", "operator": "=", "compare_to": "column", "value": "", "max_value": "", "right_column": "expected_total_amount"}),
     ]
 
