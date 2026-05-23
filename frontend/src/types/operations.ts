@@ -15,6 +15,8 @@ export interface OperationDef {
     | "Filter"
     | "Group"
     | "Reshape"
+    | "Stats"
+    | "Window"
     | "Derive"
     | "DateTime"
     | "Arithmetic"

@@ -89,6 +89,15 @@ export const DATA_OP_ICONS: Record<string, React.ReactNode> = {
   // Reshape
   pivot_wider: React.createElement(Table, { size: 14 }),
   unpivot_longer: React.createElement(Rows3, { size: 14 }),
+  // Stats / Window
+  value_counts: React.createElement(ListFilter, { size: 14 }),
+  summary_stats: React.createElement(Sigma, { size: 14 }),
+  rolling_window: React.createElement(Layers, { size: 14 }),
+  pct_of_total: React.createElement(BetweenHorizontalEnd, { size: 14 }),
+  rank: React.createElement(ArrowUpDown, { size: 14 }),
+  // Composite filter / Case
+  filter_composite: React.createElement(Filter, { size: 14 }),
+  case_when: React.createElement(GitBranch, { size: 14 }),
   // Join family
   join_inner: React.createElement(Combine, { size: 14 }),
   join_left: React.createElement(Link2, { size: 14 }),

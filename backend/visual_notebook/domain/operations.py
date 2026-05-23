@@ -617,6 +617,181 @@ def _date_offset(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
 # ---------- Geo filter ----------
 
 
+# ---------- Stats / Window ----------
+
+
+def _value_counts(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    """Distinct values + count + percentage for one column.
+    Returns a new table replacing the current state (like a group_by)."""
+    schema = lf.collect_schema()
+    col = p["column"]
+    _require_column(schema, col)
+    total = pl.len().alias("__total__")
+    out = (
+        lf.group_by(col)
+          .agg(pl.len().alias("count"))
+          .with_columns((pl.col("count") / pl.col("count").sum() * 100).alias("pct"))
+          .sort("count", descending=True)
+    )
+    _ = total  # not used in the final select, kept for clarity
+    return out
+
+
+def _summary_stats(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    """Polars `describe()` for all numeric columns — returns a new table
+    with rows = statistic (count/mean/std/min/25%/50%/75%/max), cols =
+    each numeric column. Non-numeric columns are dropped."""
+    schema = lf.collect_schema()
+    numeric_cols = [c for c, dt in schema.items() if dt.is_numeric()]
+    if not numeric_cols:
+        raise ValueError("No numeric columns to describe.")
+    df = lf.select(numeric_cols).collect()
+    return df.describe().lazy()
+
+
+def _rolling_window(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    """Rolling aggregation over a window of N rows. Optionally sorted by
+    a column first (most time-series flows want this)."""
+    schema = lf.collect_schema()
+    col = p["column"]
+    _require_column(schema, col)
+    if not schema[col].is_numeric():
+        raise ValueError("Rolling window needs a numeric column.")
+    agg = (p.get("agg") or "mean").strip()
+    try:
+        window = int(p["window_size"])
+    except (TypeError, ValueError, KeyError):
+        raise ValueError("Pick a positive window size.")
+    if window < 2:
+        raise ValueError("Window size must be at least 2.")
+    sort_by = (p.get("sort_by") or "").strip() or None
+    out = _new_column_name(schema, p, f"{col}_rolling_{agg}_{window}")
+    base = pl.col(col)
+    if agg == "mean":
+        expr = base.rolling_mean(window_size=window, min_samples=1)
+    elif agg == "sum":
+        expr = base.rolling_sum(window_size=window, min_samples=1)
+    elif agg == "std":
+        expr = base.rolling_std(window_size=window, min_samples=1)
+    elif agg == "min":
+        expr = base.rolling_min(window_size=window, min_samples=1)
+    elif agg == "max":
+        expr = base.rolling_max(window_size=window, min_samples=1)
+    else:
+        raise ValueError(f"Unknown rolling agg: {agg!r}")
+    if sort_by:
+        _require_column(schema, sort_by, "Sort field")
+        lf = lf.sort(sort_by)
+    return lf.with_columns(expr.alias(out))
+
+
+def _pct_of_total(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    """Percentage of total for a value column, optionally partitioned by
+    one or more group keys (Tableau's "% of total" pattern)."""
+    schema = lf.collect_schema()
+    col = p["column"]
+    _require_column(schema, col)
+    if not schema[col].is_numeric():
+        raise ValueError("Need a numeric column.")
+    partition = p.get("partition_by") or []
+    if isinstance(partition, str):
+        partition = [partition] if partition else []
+    for c in partition:
+        _require_column(schema, c, "Partition field")
+    out = _new_column_name(schema, p, f"{col}_pct")
+    if partition:
+        denom = pl.col(col).sum().over(partition)
+    else:
+        denom = pl.col(col).sum()
+    return lf.with_columns((pl.col(col) / denom * 100).alias(out))
+
+
+def _rank(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    """Rank rows by a column. Method: dense/ordinal/min/max/average.
+    Optionally partitioned (e.g. rank within each region)."""
+    schema = lf.collect_schema()
+    col = p["column"]
+    _require_column(schema, col)
+    method = (p.get("method") or "dense").strip()
+    descending = (p.get("order") or "asc") == "desc"
+    partition = p.get("partition_by") or []
+    if isinstance(partition, str):
+        partition = [partition] if partition else []
+    for c in partition:
+        _require_column(schema, c, "Partition field")
+    out = _new_column_name(schema, p, f"{col}_rank")
+    rank_expr = pl.col(col).rank(method=method, descending=descending)
+    if partition:
+        rank_expr = pl.col(col).rank(method=method, descending=descending).over(partition)
+    return lf.with_columns(rank_expr.alias(out))
+
+
+# ---------- Composite filter (AND-of-conditions) OR'd together ----------
+
+
+def _build_condition_expr(lf: pl.LazyFrame, cond: dict) -> pl.Expr:
+    """One row of the composite-filter builder."""
+    column = (cond.get("column") or "").strip()
+    if not column:
+        raise ValueError("Each condition needs a column.")
+    operator = (cond.get("operator") or "=").strip()
+    raw_value = cond.get("value")
+    return _comparison_expr(lf, column, operator, raw_value)
+
+
+def _filter_composite(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    """Composite filter: `(c1 AND c2 ...) OR (c3 AND c4 ...) OR ...`."""
+    groups = p.get("groups") or []
+    if not groups:
+        raise ValueError("Add at least one condition group.")
+    group_exprs: list[pl.Expr] = []
+    for group in groups:
+        conds = list(group or [])
+        if not conds:
+            continue
+        and_expr: pl.Expr | None = None
+        for cond in conds:
+            expr = _build_condition_expr(lf, cond)
+            and_expr = expr if and_expr is None else and_expr & expr
+        if and_expr is not None:
+            group_exprs.append(and_expr)
+    if not group_exprs:
+        raise ValueError("All condition groups were empty.")
+    final = group_exprs[0]
+    for e in group_exprs[1:]:
+        final = final | e
+    return lf.filter(final)
+
+
+# ---------- Multi-branch CASE WHEN ----------
+
+
+def _case_when(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    """Multi-branch conditional column.
+       branches: [{condition: {column, operator, value}, value: literal}, ...]
+       default_value: literal for the ELSE clause.
+    """
+    schema = lf.collect_schema()
+    branches = p.get("branches") or []
+    if not branches:
+        raise ValueError("Add at least one WHEN branch.")
+    out = _new_column_name(schema, p, "case_result")
+    default_value = _parse_loose_literal(p.get("default_value"))
+
+    # Build the chained when().then()...
+    expr: pl.Expr | None = None
+    for branch in branches:
+        cond = branch.get("condition") or {}
+        then_value = _parse_loose_literal(branch.get("value"))
+        condition_expr = _build_condition_expr(lf, cond)
+        if expr is None:
+            expr = pl.when(condition_expr).then(pl.lit(then_value))
+        else:
+            expr = expr.when(condition_expr).then(pl.lit(then_value))
+    assert expr is not None
+    return lf.with_columns(expr.otherwise(pl.lit(default_value)).alias(out))
+
+
 def _pivot_wider(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     """Long → wide. `on` column's distinct values become new columns,
     `values` get aggregated into the cells, keyed by the `index` columns.
@@ -833,8 +1008,6 @@ def _group_by(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
         by_cols = [by_raw] if by_raw else []
     else:
         by_cols = list(by_raw or [])
-    target = (p.get("target") or "").strip() or None
-    agg = p["agg"]
     schema = lf.collect_schema()
 
     if not by_cols:
@@ -842,6 +1015,43 @@ def _group_by(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     missing = [c for c in by_cols if c not in schema]
     if missing:
         raise ValueError(f"Group-by column(s) not found: {', '.join(missing)}")
+
+    # ---- multi-agg mode (preferred when `aggregations` is provided) ----
+    aggregations = p.get("aggregations") or []
+    if aggregations:
+        agg_exprs: list[pl.Expr] = []
+        for spec in aggregations:
+            agg_name = (spec.get("agg") or "").strip()
+            tgt = (spec.get("column") or "").strip()
+            if agg_name == "count":
+                # `column` is decorative — count is row-count of the group.
+                alias = tgt or "count"
+                agg_exprs.append(pl.len().alias(f"{alias}_count" if tgt else "count"))
+                continue
+            if not tgt:
+                raise ValueError(f"Aggregation '{agg_name}' needs a column.")
+            if tgt not in schema:
+                raise ValueError(f"Aggregation target not found: {tgt!r}")
+            tgt_expr = pl.col(tgt)
+            if agg_name in ("sum", "mean") and not schema[tgt].is_numeric():
+                raise ValueError(
+                    f"Aggregation '{agg_name}' on {tgt!r} requires a numeric column "
+                    f"(got {schema[tgt]})."
+                )
+            agg_map = {
+                "sum":  tgt_expr.sum(),
+                "mean": tgt_expr.mean(),
+                "min":  tgt_expr.min(),
+                "max":  tgt_expr.max(),
+            }
+            if agg_name not in agg_map:
+                raise ValueError(f"Unknown aggregation: {agg_name!r}")
+            agg_exprs.append(agg_map[agg_name].alias(f"{tgt}_{agg_name}"))
+        return lf.group_by(by_cols).agg(agg_exprs).sort(by_cols)
+
+    # ---- legacy single-agg mode ----
+    target = (p.get("target") or "").strip() or None
+    agg = p["agg"]
 
     if agg == "count":
         return lf.group_by(by_cols).agg(pl.len().alias("count")).sort(by_cols)
@@ -1043,10 +1253,55 @@ OPERATIONS: list[Operation] = [
 
     Operation("group_by", "Group by + aggregate", "Group", "data", [
         ParamSpec("by", "columns_multi", "Group by (one or more)"),
-        ParamSpec("target", "column", "Target column"),
-        ParamSpec("agg", "enum", "Aggregation",
+        ParamSpec("aggregations", "multi_agg",
+                  "Aggregations (column + function pairs)"),
+        # Legacy single-agg fields kept for backward-compat with persisted notebooks.
+        # The frontend can hide them when `aggregations` is non-empty.
+        ParamSpec("target", "column_optional", "(legacy) Single target column"),
+        ParamSpec("agg", "enum", "(legacy) Single aggregation",
                   options=["count", "sum", "mean", "min", "max"], default="count"),
     ], _group_by),
+
+    Operation("value_counts", "Distinct values + counts", "Stats", "data", [
+        ParamSpec("column", "column", "Column"),
+    ], _value_counts),
+    Operation("summary_stats", "Summary statistics (describe)", "Stats", "data", [],
+              _summary_stats),
+
+    Operation("rolling_window", "Rolling window", "Window", "data", [
+        ParamSpec("column", "column_numeric", "Column"),
+        ParamSpec("window_size", "int", "Window size (rows)", default=7),
+        ParamSpec("agg", "enum", "Aggregation",
+                  options=["mean", "sum", "std", "min", "max"], default="mean"),
+        ParamSpec("sort_by", "column_optional", "Sort by (optional)"),
+        ParamSpec("new_name", "text_optional", "New field name (optional)"),
+    ], _rolling_window),
+    Operation("pct_of_total", "% of total", "Window", "data", [
+        ParamSpec("column", "column_numeric", "Value column"),
+        ParamSpec("partition_by", "columns_multi",
+                  "Partition by (optional — leave empty for global %)"),
+        ParamSpec("new_name", "text_optional", "New field name (optional)"),
+    ], _pct_of_total),
+    Operation("rank", "Rank", "Window", "data", [
+        ParamSpec("column", "column", "Column to rank"),
+        ParamSpec("method", "enum", "Method",
+                  options=["dense", "ordinal", "min", "max", "average"], default="dense"),
+        ParamSpec("order", "enum", "Order", options=["asc", "desc"], default="asc"),
+        ParamSpec("partition_by", "columns_multi",
+                  "Partition by (optional)"),
+        ParamSpec("new_name", "text_optional", "New field name (optional)"),
+    ], _rank),
+
+    Operation("filter_composite", "Composite filter (AND / OR groups)", "Filter", "data", [
+        ParamSpec("groups", "condition_groups",
+                  "Groups (AND within a group · OR between groups)"),
+    ], _filter_composite),
+
+    Operation("case_when", "Multi-branch conditional value", "Derive", "data", [
+        ParamSpec("new_name", "text", "New field name"),
+        ParamSpec("branches", "case_branches", "WHEN clauses"),
+        ParamSpec("default_value", "text_optional", "ELSE value (default)"),
+    ], _case_when),
 
     Operation("pivot_wider", "Pivot (long → wide)", "Reshape", "data", [
         ParamSpec("index", "columns_multi", "Index — group key(s) kept as rows"),
@@ -1262,7 +1517,15 @@ def format_description(op: Operation, params: dict) -> str:
         by_raw = params.get("by")
         by_list = [by_raw] if isinstance(by_raw, str) else list(by_raw or [])
         by_txt = ", ".join(by_list[:3]) + (" …" if len(by_list) > 3 else "")
-        return f"Group by {by_txt} → {params['agg']}({params.get('target') or '*'})"
+        aggs = params.get("aggregations") or []
+        if aggs:
+            parts = []
+            for a in aggs[:3]:
+                col = a.get("column") or "*"
+                parts.append(f"{a.get('agg','?')}({col})")
+            tail = " …" if len(aggs) > 3 else ""
+            return f"Group by {by_txt} → {', '.join(parts)}{tail}"
+        return f"Group by {by_txt} → {params.get('agg','?')}({params.get('target') or '*'})"
     if op.id == "derive_datetime_part":
         return f"Create {params['new_name']} from {params['column']} ({params['part']})"
     if op.id == "create_column":
@@ -1313,6 +1576,30 @@ def format_description(op: Operation, params: dict) -> str:
         cols = params.get("on") or []
         cols_txt = ", ".join(cols[:3]) + (" …" if len(cols) > 3 else "")
         return f"Unpivot {{{cols_txt}}} → {params.get('variable_name','variable')}/{params.get('value_name','value')}"
+    if op.id == "value_counts":
+        return f"Value counts of {params.get('column','?')}"
+    if op.id == "summary_stats":
+        return "Summary statistics"
+    if op.id == "rolling_window":
+        return f"Rolling {params.get('agg','mean')}({params.get('column','?')}, window={params.get('window_size','?')})"
+    if op.id == "pct_of_total":
+        part = params.get("partition_by") or []
+        if isinstance(part, str):
+            part = [part] if part else []
+        part_txt = f" over [{', '.join(part[:3])}]" if part else ""
+        return f"% of total of {params.get('column','?')}{part_txt}"
+    if op.id == "rank":
+        part = params.get("partition_by") or []
+        if isinstance(part, str):
+            part = [part] if part else []
+        part_txt = f" within [{', '.join(part[:3])}]" if part else ""
+        return f"Rank {params.get('column','?')} ({params.get('method','dense')}, {params.get('order','asc')}){part_txt}"
+    if op.id == "filter_composite":
+        groups = params.get("groups") or []
+        return f"Composite filter ({len(groups)} group{'s' if len(groups) != 1 else ''})"
+    if op.id == "case_when":
+        branches = params.get("branches") or []
+        return f"Case → {params.get('new_name','?')} ({len(branches)} branch{'es' if len(branches) != 1 else ''})"
     if op.id == "recode_values":
         return f"Label values in {params['column']}"
     if op.id == "derive_conditional_value":

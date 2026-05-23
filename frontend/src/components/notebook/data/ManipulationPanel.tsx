@@ -12,6 +12,8 @@ import {
   Calculator,
   Type as TextIcon,
   Table2,
+  BarChart2,
+  Activity,
 } from "lucide-react";
 import { useOperations } from "@/hooks/api/useOperations";
 import type { OperationDef } from "@/types/operations";
@@ -40,6 +42,8 @@ const MENU_META: Array<{ id: Menu; icon: React.ReactNode; subtitle: string }> = 
   { id: "Derive", icon: <Sparkles size={16} />, subtitle: "Conditional & labelled columns" },
   { id: "Group", icon: <Layers size={16} />, subtitle: "Aggregate by key" },
   { id: "Reshape", icon: <Table2 size={16} />, subtitle: "Pivot & unpivot tables" },
+  { id: "Stats", icon: <BarChart2 size={16} />, subtitle: "Value counts, describe()" },
+  { id: "Window", icon: <Activity size={16} />, subtitle: "Rolling, rank, % of total" },
   { id: "Join", icon: <Combine size={16} />, subtitle: "Combine with another dataset" },
 ];
 

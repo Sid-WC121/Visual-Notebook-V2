@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { useColumnStats } from "@/hooks/api/useColumnStats";
 import type { OperationDef } from "@/types/operations";
+import type { Condition } from "@/components/ui/builders/ConditionGroupsBuilder";
+import type { CaseBranch } from "@/components/ui/builders/CaseBranchesBuilder";
 
 function buildInitialValues(op: OperationDef) {
   const init: Record<string, unknown> = {};
@@ -9,7 +11,10 @@ function buildInitialValues(op: OperationDef) {
     else if (
       p.kind === "multi_values_from_column" ||
       p.kind === "columns_multi" ||
-      p.kind === "columns_numeric_multi"
+      p.kind === "columns_numeric_multi" ||
+      p.kind === "multi_agg" ||
+      p.kind === "condition_groups" ||
+      p.kind === "case_branches"
     )
       init[p.name] = [];
     else init[p.name] = "";
@@ -33,6 +38,27 @@ function isFilterRangeValid(values: Record<string, unknown>) {
     return !isBlank(values.value) && !isBlank(values.max_value);
   }
   return !isBlank(values.value);
+}
+
+function isGroupByValid(values: Record<string, unknown>) {
+  const by = values.by;
+  const hasBy = Array.isArray(by) ? by.length > 0 : !isBlank(by);
+  if (!hasBy) return false;
+  const aggs = values.aggregations;
+  if (Array.isArray(aggs) && aggs.length > 0) {
+    // Each agg must have an agg fn; column may be empty only for `count`.
+    return aggs.every(
+      (a) =>
+        !!a &&
+        typeof a === "object" &&
+        !isBlank((a as { agg?: string }).agg) &&
+        (((a as { agg?: string }).agg === "count") || !isBlank((a as { column?: string }).column)),
+    );
+  }
+  // Legacy single-agg path
+  if (isBlank(values.agg)) return false;
+  if (values.agg === "count") return true;
+  return !isBlank(values.target);
 }
 
 function isConditionalValueValid(values: Record<string, unknown>) {
@@ -119,8 +145,41 @@ export function useOpForm(op: OperationDef, stateId: string) {
   const isValid = op.params.every((p) => {
     if (op.id === "filter_range") return isFilterRangeValid(values);
     if (op.id === "derive_conditional_value") return isConditionalValueValid(values);
+    // group_by has both single-agg (legacy) and multi-agg modes — accept
+    // either: multi-agg list is non-empty, OR the legacy `agg`/`target` is set.
+    if (op.id === "group_by") return isGroupByValid(values);
     const val = values[p.name];
     if (p.kind === "columns_numeric_multi") return Array.isArray(val) && val.length > 0;
+    if (p.kind === "multi_agg") return Array.isArray(val) && val.length > 0;
+    if (p.kind === "condition_groups") {
+      if (!Array.isArray(val) || val.length === 0) return false;
+      // At least one group must have at least one fully-filled condition.
+      return val.some((g) =>
+        Array.isArray(g) &&
+        g.some(
+          (c) =>
+            !!c &&
+            typeof c === "object" &&
+            !isBlank((c as Condition).column) &&
+            !isBlank((c as Condition).operator) &&
+            !isBlank((c as Condition).value),
+        ),
+      );
+    }
+    if (p.kind === "case_branches") {
+      if (!Array.isArray(val) || val.length === 0) return false;
+      return val.every((b) => {
+        if (!b || typeof b !== "object") return false;
+        const c = (b as CaseBranch).condition;
+        return (
+          !!c &&
+          !isBlank(c.column) &&
+          !isBlank(c.operator) &&
+          !isBlank(c.value) &&
+          !isBlank((b as CaseBranch).value)
+        );
+      });
+    }
     if (p.kind.startsWith("column")) {
       if (
         p.kind === "column_numeric_optional" ||

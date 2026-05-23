@@ -2,6 +2,15 @@ import { useId } from "react";
 import { MultiSelect } from "@/components/ui/MultiSelect";
 import { Label } from "@/components/ui/Label";
 import { INPUT_CLASSES } from "@/constants/ui";
+import { MultiAggBuilder, type AggSpec } from "@/components/ui/builders/MultiAggBuilder";
+import {
+  ConditionGroupsBuilder,
+  type Condition,
+} from "@/components/ui/builders/ConditionGroupsBuilder";
+import {
+  CaseBranchesBuilder,
+  type CaseBranch,
+} from "@/components/ui/builders/CaseBranchesBuilder";
 import type { ParamSpec } from "@/types/operations";
 import type { ColumnType } from "@/types/schema";
 
@@ -218,6 +227,38 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
           className={`${INPUT_CLASSES} text-text`}
         />
       </div>
+    );
+  }
+
+  // ---- Custom builder kinds ----
+  if (spec.kind === "multi_agg") {
+    return (
+      <MultiAggBuilder
+        label={spec.label}
+        value={value as AggSpec[] | undefined}
+        onChange={(v) => onChange(v)}
+        schema={schema}
+      />
+    );
+  }
+  if (spec.kind === "condition_groups") {
+    return (
+      <ConditionGroupsBuilder
+        label={spec.label}
+        value={value as Condition[][] | undefined}
+        onChange={(v) => onChange(v)}
+        schema={schema}
+      />
+    );
+  }
+  if (spec.kind === "case_branches") {
+    return (
+      <CaseBranchesBuilder
+        label={spec.label}
+        value={value as CaseBranch[] | undefined}
+        onChange={(v) => onChange(v)}
+        schema={schema}
+      />
     );
   }
 
