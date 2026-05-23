@@ -46,7 +46,7 @@ export function MultiAggBuilder({ label, value, onChange, schema }: MultiAggBuil
               <select
                 value={row.agg}
                 onChange={(e) => update(i, { agg: e.target.value })}
-                className={`${INPUT_CLASSES} text-text flex-1`}
+                className={`${INPUT_CLASSES} text-text w-24 shrink-0`}
               >
                 {AGG_OPTIONS.map((a) => (
                   <option key={a} value={a}>
@@ -54,13 +54,13 @@ export function MultiAggBuilder({ label, value, onChange, schema }: MultiAggBuil
                   </option>
                 ))}
               </select>
-              <span className="text-[10px] text-textmute">of</span>
+              <span className="text-[10px] text-textmute shrink-0">of</span>
               <select
                 value={row.column}
                 onChange={(e) => update(i, { column: e.target.value })}
                 className={`${INPUT_CLASSES} ${
                   row.column === "" && !isCount ? "text-textmute" : "text-text"
-                } flex-[2]`}
+                } flex-1 min-w-0`}
               >
                 {isCount ? (
                   <option value="">(rows)</option>
@@ -79,7 +79,7 @@ export function MultiAggBuilder({ label, value, onChange, schema }: MultiAggBuil
                 type="button"
                 onClick={() => remove(i)}
                 aria-label="Remove aggregation"
-                className="h-7 w-7 flex items-center justify-center rounded-md text-textmute hover:text-danger hover:bg-danger/5 transition-colors"
+                className="h-7 w-7 shrink-0 flex items-center justify-center rounded-md text-textmute hover:text-danger hover:bg-danger/5 transition-colors"
               >
                 <X size={14} />
               </button>

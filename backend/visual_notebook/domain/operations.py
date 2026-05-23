@@ -730,7 +730,7 @@ def _rank(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
 
 
 def _build_condition_expr(lf: pl.LazyFrame, cond: dict) -> pl.Expr:
-    """One row of the composite-filter builder."""
+    """One row of a composite-condition builder."""
     column = (cond.get("column") or "").strip()
     if not column:
         raise ValueError("Each condition needs a column.")
@@ -739,13 +739,11 @@ def _build_condition_expr(lf: pl.LazyFrame, cond: dict) -> pl.Expr:
     return _comparison_expr(lf, column, operator, raw_value)
 
 
-def _filter_composite(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
-    """Composite filter: `(c1 AND c2 ...) OR (c3 AND c4 ...) OR ...`."""
-    groups = p.get("groups") or []
-    if not groups:
-        raise ValueError("Add at least one condition group.")
+def _build_groups_expr(lf: pl.LazyFrame, groups: list) -> pl.Expr:
+    """Compose `(c1 AND c2 ...) OR (c3 AND c4 ...) OR ...` from a nested
+    structure of `Condition[][]`. Used by `filter_composite`."""
     group_exprs: list[pl.Expr] = []
-    for group in groups:
+    for group in groups or []:
         conds = list(group or [])
         if not conds:
             continue
@@ -760,36 +758,14 @@ def _filter_composite(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     final = group_exprs[0]
     for e in group_exprs[1:]:
         final = final | e
-    return lf.filter(final)
+    return final
 
 
-# ---------- Multi-branch CASE WHEN ----------
-
-
-def _case_when(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
-    """Multi-branch conditional column.
-       branches: [{condition: {column, operator, value}, value: literal}, ...]
-       default_value: literal for the ELSE clause.
-    """
-    schema = lf.collect_schema()
-    branches = p.get("branches") or []
-    if not branches:
-        raise ValueError("Add at least one WHEN branch.")
-    out = _new_column_name(schema, p, "case_result")
-    default_value = _parse_loose_literal(p.get("default_value"))
-
-    # Build the chained when().then()...
-    expr: pl.Expr | None = None
-    for branch in branches:
-        cond = branch.get("condition") or {}
-        then_value = _parse_loose_literal(branch.get("value"))
-        condition_expr = _build_condition_expr(lf, cond)
-        if expr is None:
-            expr = pl.when(condition_expr).then(pl.lit(then_value))
-        else:
-            expr = expr.when(condition_expr).then(pl.lit(then_value))
-    assert expr is not None
-    return lf.with_columns(expr.otherwise(pl.lit(default_value)).alias(out))
+def _filter_composite(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    groups = p.get("groups") or []
+    if not groups:
+        raise ValueError("Add at least one condition group.")
+    return lf.filter(_build_groups_expr(lf, groups))
 
 
 def _pivot_wider(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
@@ -1297,13 +1273,7 @@ OPERATIONS: list[Operation] = [
                   "Groups (AND within a group · OR between groups)"),
     ], _filter_composite),
 
-    Operation("case_when", "Multi-branch conditional value", "Derive", "data", [
-        ParamSpec("new_name", "text", "New field name"),
-        ParamSpec("branches", "case_branches", "WHEN clauses"),
-        ParamSpec("default_value", "text_optional", "ELSE value (default)"),
-    ], _case_when),
-
-    Operation("pivot_wider", "Pivot (long → wide)", "Reshape", "data", [
+Operation("pivot_wider", "Pivot (long → wide)", "Reshape", "data", [
         ParamSpec("index", "columns_multi", "Index — group key(s) kept as rows"),
         ParamSpec("on", "column", "Expand — values become new columns"),
         ParamSpec("values", "column", "Values — go into cells"),
@@ -1597,9 +1567,6 @@ def format_description(op: Operation, params: dict) -> str:
     if op.id == "filter_composite":
         groups = params.get("groups") or []
         return f"Composite filter ({len(groups)} group{'s' if len(groups) != 1 else ''})"
-    if op.id == "case_when":
-        branches = params.get("branches") or []
-        return f"Case → {params.get('new_name','?')} ({len(branches)} branch{'es' if len(branches) != 1 else ''})"
     if op.id == "recode_values":
         return f"Label values in {params['column']}"
     if op.id == "derive_conditional_value":

@@ -7,10 +7,6 @@ import {
   ConditionGroupsBuilder,
   type Condition,
 } from "@/components/ui/builders/ConditionGroupsBuilder";
-import {
-  CaseBranchesBuilder,
-  type CaseBranch,
-} from "@/components/ui/builders/CaseBranchesBuilder";
 import type { ParamSpec } from "@/types/operations";
 import type { ColumnType } from "@/types/schema";
 
@@ -251,17 +247,6 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
       />
     );
   }
-  if (spec.kind === "case_branches") {
-    return (
-      <CaseBranchesBuilder
-        label={spec.label}
-        value={value as CaseBranch[] | undefined}
-        onChange={(v) => onChange(v)}
-        schema={schema}
-      />
-    );
-  }
-
   // `secondary_dataset` and `secondary_column` are handled by the dedicated
   // JoinPanel, so they should never reach this generic Field. If they do
   // (e.g. a notebook recipe replay), fall back to a read-only text input —

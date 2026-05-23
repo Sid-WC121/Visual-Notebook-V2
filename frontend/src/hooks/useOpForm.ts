@@ -2,7 +2,6 @@ import { useState, useRef, useEffect } from "react";
 import { useColumnStats } from "@/hooks/api/useColumnStats";
 import type { OperationDef } from "@/types/operations";
 import type { Condition } from "@/components/ui/builders/ConditionGroupsBuilder";
-import type { CaseBranch } from "@/components/ui/builders/CaseBranchesBuilder";
 
 function buildInitialValues(op: OperationDef) {
   const init: Record<string, unknown> = {};
@@ -13,8 +12,7 @@ function buildInitialValues(op: OperationDef) {
       p.kind === "columns_multi" ||
       p.kind === "columns_numeric_multi" ||
       p.kind === "multi_agg" ||
-      p.kind === "condition_groups" ||
-      p.kind === "case_branches"
+      p.kind === "condition_groups"
     )
       init[p.name] = [];
     else init[p.name] = "";
@@ -165,20 +163,6 @@ export function useOpForm(op: OperationDef, stateId: string) {
             !isBlank((c as Condition).value),
         ),
       );
-    }
-    if (p.kind === "case_branches") {
-      if (!Array.isArray(val) || val.length === 0) return false;
-      return val.every((b) => {
-        if (!b || typeof b !== "object") return false;
-        const c = (b as CaseBranch).condition;
-        return (
-          !!c &&
-          !isBlank(c.column) &&
-          !isBlank(c.operator) &&
-          !isBlank(c.value) &&
-          !isBlank((b as CaseBranch).value)
-        );
-      });
     }
     if (p.kind.startsWith("column")) {
       if (

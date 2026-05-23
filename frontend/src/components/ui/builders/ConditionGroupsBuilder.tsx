@@ -52,7 +52,7 @@ export function ConditionGroupsBuilder(props: ConditionGroupsBuilderProps) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <Label size="sm">{label}</Label>
+      {label && <Label size="sm">{label}</Label>}
       <div className="flex flex-col gap-1.5">
         {groups.length === 0 && (
           <p className="text-[11px] text-textmute italic">No groups yet.</p>
@@ -89,13 +89,17 @@ export function ConditionGroupsBuilder(props: ConditionGroupsBuilderProps) {
                       and
                     </div>
                   )}
-                  <div className="flex items-center gap-1.5">
+                  {/* Two-row layout: column on top (full width so the user
+                      can read the column name), then operator/value/remove
+                      on a tighter second row. Keeps the picker usable even
+                      when the panel is narrow. */}
+                  <div className="flex flex-col gap-1">
                     <select
                       value={c.column}
                       onChange={(e) => updateGroup(gi, ci, { column: e.target.value })}
                       className={`${INPUT_CLASSES} ${
                         c.column === "" ? "text-textmute" : "text-text"
-                      } flex-[2]`}
+                      }`}
                     >
                       <option value="" disabled hidden>
                         Column…
@@ -106,32 +110,34 @@ export function ConditionGroupsBuilder(props: ConditionGroupsBuilderProps) {
                         </option>
                       ))}
                     </select>
-                    <select
-                      value={c.operator}
-                      onChange={(e) => updateGroup(gi, ci, { operator: e.target.value })}
-                      className={`${INPUT_CLASSES} text-text w-16`}
-                    >
-                      {OP_OPTIONS.map((o) => (
-                        <option key={o} value={o}>
-                          {o}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="text"
-                      value={c.value}
-                      onChange={(e) => updateGroup(gi, ci, { value: e.target.value })}
-                      placeholder="value"
-                      className={`${INPUT_CLASSES} text-text flex-[2]`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeCondition(gi, ci)}
-                      aria-label="Remove condition"
-                      className="h-7 w-7 flex items-center justify-center rounded-md text-textmute hover:text-danger hover:bg-danger/5 transition-colors"
-                    >
-                      <X size={13} />
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        value={c.operator}
+                        onChange={(e) => updateGroup(gi, ci, { operator: e.target.value })}
+                        className={`${INPUT_CLASSES} text-text w-16 shrink-0`}
+                      >
+                        {OP_OPTIONS.map((o) => (
+                          <option key={o} value={o}>
+                            {o}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        value={c.value}
+                        onChange={(e) => updateGroup(gi, ci, { value: e.target.value })}
+                        placeholder="value"
+                        className={`${INPUT_CLASSES} text-text flex-1 min-w-0`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeCondition(gi, ci)}
+                        aria-label="Remove condition"
+                        className="h-7 w-7 shrink-0 flex items-center justify-center rounded-md text-textmute hover:text-danger hover:bg-danger/5 transition-colors"
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
