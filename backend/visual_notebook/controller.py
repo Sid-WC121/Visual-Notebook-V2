@@ -355,7 +355,15 @@ class Controller:
         return None
 
     def export_notebook_zip(self, cells: list[dict]) -> bytes:
-        """Create a ZIP containing the raw dataset and the cells 'recipe'."""
+        """Create a ZIP containing the raw dataset and the cells 'recipe'.
+
+        Recipe versions:
+          v1-v2: linear notebook (legacy)
+          v3:    linear notebook with chart-driven filter chains
+          v4:    whiteboard layout — each cell saves its position and
+                 cell-level parentId so the React Flow canvas can be
+                 fully restored on import.
+        """
         if not self.dataset_name or (self.raw_dataset is None and not self.dataset_path):
             raise ValueError("No dataset loaded to export.")
 
@@ -364,6 +372,11 @@ class Controller:
         original_chain_by_state_id: dict[str, list[dict]] = {}
         for index, cell in enumerate(cells):
             cell_type = cell.get("type")
+            # Common whiteboard fields: position + cell-level parentId.
+            # These are referenced by cell id, NOT by state id — so they
+            # need the export to keep the original cell ids intact.
+            position = cell.get("position")
+            parent_id = cell.get("parentId")
             if cell_type == "table":
                 parent_source_state_id = previous_source_state_id if index > 0 else None
                 state_id = cell.get("stateId")
@@ -383,6 +396,8 @@ class Controller:
                         "id": cell.get("id"),
                         "stateId": state_id,
                         "parentSourceStateId": parent_source_state_id,
+                        "parentId": parent_id,
+                        "position": position,
                         "opChain": op_chain,
                         "meta": cell.get("meta"),
                     }
@@ -397,6 +412,8 @@ class Controller:
                         "opId": cell.get("opId"),
                         "opParams": cell.get("opParams"),
                         "sourceStateId": cell.get("sourceStateId"),
+                        "parentId": parent_id,
+                        "position": position,
                         "timelineRange": cell.get("timelineRange"),
                     }
                 )
@@ -409,7 +426,7 @@ class Controller:
             elif self.dataset_path is not None:
                 zf.write(self.dataset_path, arcname=self.dataset_name)
             recipe = {
-                "version": 3,
+                "version": 4,
                 "dataset_filename": self.dataset_name,
                 "cells": simplified_cells,
             }
@@ -418,7 +435,13 @@ class Controller:
         return buf.getvalue()
 
     def import_notebook_zip(self, zip_content: bytes) -> list[dict]:
-        """Restore a notebook from a ZIP. Returns the cells to be restored in the frontend."""
+        """Restore a notebook from a ZIP. Returns the cells to be restored in the frontend.
+
+        Each restored cell carries `position` and `parentId` so the React
+        Flow canvas can render the whiteboard layout. For recipe v4 these
+        come straight from the file; for v3 and earlier we auto-layout
+        cells in a single vertical column.
+        """
         buf = io.BytesIO(zip_content)
         with zipfile.ZipFile(buf, "r") as zf:
             names = zf.namelist()
@@ -444,9 +467,24 @@ class Controller:
             previous_source_state_id = root_id
             previous_table_chain: list[dict] = []
 
+            # Grid params must match `frontend/src/store/notebook.ts:GRID`.
+            CELL_W = 920 + 20
+            CELL_H = 560 + 10
+
+            def _auto_position(index: int) -> dict:
+                """Stack cells vertically when the recipe has no positions
+                (legacy v1-v3 exports). Cells get a single column at x=0."""
+                return {"x": 0, "y": index * CELL_H}
+
+            def _resolve_position(cell: dict, index: int) -> dict:
+                pos = cell.get("position")
+                if isinstance(pos, dict) and "x" in pos and "y" in pos:
+                    return {"x": float(pos["x"]), "y": float(pos["y"])}
+                return _auto_position(index)
+
             restored_cells = []
 
-            for cell in cells:
+            for index, cell in enumerate(cells):
                 if cell["type"] == "table":
                     op_chain = cell.get("opChain", [])
                     old_id = cell.get("stateId")
@@ -509,6 +547,8 @@ class Controller:
                         "lineage": [s.description for s in self.history.lineage()],
                         "opChain": op_chain,
                         "meta": cell.get("meta"),
+                        "position": _resolve_position(cell, index),
+                        "parentId": cell.get("parentId"),  # cell-level — kept as-is
                     })
 
                 elif cell["type"] == "chart":
@@ -545,12 +585,37 @@ class Controller:
                                         "sourceStateId": source_state_id,
                                         "lineage": [*lineage, step_desc],
                                         "timelineRange": cell.get("timelineRange"),
+                                        "position": _resolve_position(cell, index),
+                                        "parentId": cell.get("parentId"),
                                     }
                                 )
                                 previous_source_state_id = source_state_id
                         except Exception:  # noqa: BLE001
                             if version < 2 and "spec" in cell:
                                 restored_cells.append(cell)
+
+            # For legacy notebooks without a `parentId`, build the parent
+            # link from the state-tree's natural lineage so the whiteboard
+            # at least shows the dependency edges instead of detached nodes.
+            if version < 4:
+                stateid_to_cellid: dict[str, str] = {}
+                for rc in restored_cells:
+                    sid = rc.get("stateId") or rc.get("sourceStateId")
+                    if sid and sid not in stateid_to_cellid:
+                        stateid_to_cellid[sid] = rc["id"]
+                for rc in restored_cells:
+                    if rc.get("parentId"):
+                        continue
+                    sid = rc.get("stateId") or rc.get("sourceStateId")
+                    if not sid:
+                        continue
+                    try:
+                        st = self.history.find(sid)
+                        parent_state = st.parent
+                        if parent_state and parent_state.id in stateid_to_cellid:
+                            rc["parentId"] = stateid_to_cellid[parent_state.id]
+                    except KeyError:
+                        pass
 
             return restored_cells
 
