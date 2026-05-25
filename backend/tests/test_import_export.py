@@ -139,7 +139,7 @@ def test_export_import_preserves_relative_frontend_cells(controller):
     zip_data = controller.export_notebook_zip(cells)
     with zipfile.ZipFile(BytesIO(zip_data), "r") as zf:
         recipe = json.loads(zf.read("notebook.json"))
-    assert recipe["version"] == 3
+    assert recipe["version"] == 4
     assert recipe["cells"][2]["sourceStateId"] == state1_id
     assert recipe["cells"][3]["parentSourceStateId"] == state1_id
 

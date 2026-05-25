@@ -3,7 +3,8 @@ import { useHistory } from "@/hooks/api/useHistory";
 import { useSession } from "@/hooks/api/useSession";
 import { ErrorToast } from "@/components/ui/ErrorToast";
 import { Header } from "@/components/layout/Header";
-import { NotebookPage } from "@/components/notebook/NotebookPage";
+import { WhiteboardCanvas } from "@/components/whiteboard/WhiteboardCanvas";
+import { SidebarPanel } from "@/components/layout/SidebarPanel";
 import { UploadPanel } from "@/components/notebook/data/UploadPanel";
 import { useNotebookStore } from "@/store/notebook";
 import { useDragAndDrop } from "@/hooks/useDragAndDrop";
@@ -44,8 +45,9 @@ export default function App() {
       <div className="h-screen flex flex-col bg-bg">
         <Header totalRows={totalRows} />
         <ErrorToast />
-        <main className="flex-1 overflow-y-auto overflow-x-hidden">
-          <NotebookPage />
+        <main className="flex-1 overflow-hidden relative">
+          <WhiteboardCanvas />
+          <SidebarPanel />
         </main>
       </div>
       <DragOverlay dropAnimation={null}>

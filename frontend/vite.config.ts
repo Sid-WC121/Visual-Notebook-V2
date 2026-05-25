@@ -12,9 +12,12 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Honour VITE_API_PROXY_TARGET so the same Vite config works in two modes:
+    //  - local dev (default): proxy /api → http://localhost:8000
+    //  - docker compose:        proxy /api → http://backend:8000
     proxy: {
       "/api": {
-        target: "http://localhost:8000",
+        target: process.env.VITE_API_PROXY_TARGET ?? "http://localhost:8000",
         changeOrigin: true,
       },
     },

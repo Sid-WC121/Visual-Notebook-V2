@@ -6,12 +6,25 @@ import type { OperationsCatalog } from "@/types/operations";
 import type { SchemaResponse } from "@/types/schema";
 import type { SessionInfo, UploadResponse } from "@/types/session";
 import type { CellData } from "@/types/notebook";
+import type {
+  JoinCompatRequest,
+  JoinCompatResponse,
+  SecondaryDatasetList,
+  SecondaryPreviewResponse,
+} from "@/types/joins";
+
+const REQUEST_TIMEOUT_MS = 200_000;
 
 export const http = axios.create({
   baseURL: "/api",
   withCredentials: true,
-  timeout: 30_000,
+  timeout: REQUEST_TIMEOUT_MS,
 });
+
+// File uploads can legitimately take much longer than the interactive
+// request budget used for previews and mutations. Keep a generous global
+// timeout for normal API calls, but let file transfers run to completion.
+const FILE_TRANSFER_TIMEOUT_MS = 0;
 
 http.interceptors.response.use(
   (r) => r,
@@ -95,6 +108,7 @@ export async function uploadFile(file: File): Promise<UploadResponse> {
   fd.append("file", file);
   const { data } = await http.post<UploadResponse>("/upload", fd, {
     headers: { "Content-Type": "multipart/form-data" },
+    timeout: FILE_TRANSFER_TIMEOUT_MS,
   });
   return data;
 }
@@ -144,6 +158,42 @@ export async function importNotebook(file: File): Promise<{
   fd.append("file", file);
   const { data } = await http.post("/import-notebook", fd, {
     headers: { "Content-Type": "multipart/form-data" },
+    timeout: FILE_TRANSFER_TIMEOUT_MS,
   });
+  return data;
+}
+
+// ---------- Secondary datasets / Joins ----------
+
+export async function fetchSecondaryDatasets(): Promise<SecondaryDatasetList> {
+  const { data } = await http.get<SecondaryDatasetList>("/secondary");
+  return data;
+}
+
+export async function uploadSecondaryDataset(file: File): Promise<SecondaryPreviewResponse> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const { data } = await http.post<SecondaryPreviewResponse>("/secondary/upload", fd, {
+    headers: { "Content-Type": "multipart/form-data" },
+    timeout: FILE_TRANSFER_TIMEOUT_MS,
+  });
+  return data;
+}
+
+export async function fetchSecondaryPreview(name: string): Promise<SecondaryPreviewResponse> {
+  const { data } = await http.get<SecondaryPreviewResponse>("/secondary/preview", {
+    params: { name },
+  });
+  return data;
+}
+
+export async function deleteSecondaryDataset(name: string): Promise<void> {
+  await http.delete("/secondary", { params: { name } });
+}
+
+export async function checkJoinCompatibility(
+  req: JoinCompatRequest,
+): Promise<JoinCompatResponse> {
+  const { data } = await http.post<JoinCompatResponse>("/join/compatibility", req);
   return data;
 }

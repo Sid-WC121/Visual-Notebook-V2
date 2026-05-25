@@ -14,7 +14,7 @@ export function TablePreviewGrid({ preview, typeByCol, isFetching }: TablePrevie
   return (
     <div
       className={clsx(
-        "max-h-100 overflow-auto bg-panel transition-opacity",
+        "max-h-[340px] overflow-auto bg-panel transition-opacity",
         isFetching && "opacity-70",
       )}
     >

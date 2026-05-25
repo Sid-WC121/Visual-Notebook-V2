@@ -1,6 +1,12 @@
+import { useId } from "react";
 import { MultiSelect } from "@/components/ui/MultiSelect";
 import { Label } from "@/components/ui/Label";
 import { INPUT_CLASSES } from "@/constants/ui";
+import { MultiAggBuilder, type AggSpec } from "@/components/ui/builders/MultiAggBuilder";
+import {
+  ConditionGroupsBuilder,
+  type Condition,
+} from "@/components/ui/builders/ConditionGroupsBuilder";
 import type { ParamSpec } from "@/types/operations";
 import type { ColumnType } from "@/types/schema";
 
@@ -14,18 +20,30 @@ export interface FieldProps {
 }
 
 export function Field({ spec, value, onChange, schema, colStats, parentType }: FieldProps) {
-  const label = <Label size="sm">{spec.label}</Label>;
+  const fieldId = useId();
+  const labelId = `${fieldId}-label`;
+
+  const label = (
+    <Label id={labelId} size="sm" htmlFor={fieldId}>
+      {spec.label}
+    </Label>
+  );
 
   if (
     spec.kind === "column" ||
     spec.kind === "column_numeric" ||
     spec.kind === "column_categorical" ||
     spec.kind === "column_temporal" ||
-    spec.kind === "column_numeric_optional"
+    spec.kind === "column_numeric_optional" ||
+    spec.kind === "column_optional"
   ) {
-    const optional = spec.kind === "column_numeric_optional";
+    const optional = spec.kind === "column_numeric_optional" || spec.kind === "column_optional";
+    const optionalPlaceholder =
+      spec.kind === "column_numeric_optional" && spec.name === "value"
+        ? "(None - count rows)"
+        : "(None)";
     const filter = (t: ColumnType) => {
-      if (spec.kind === "column") return true;
+      if (spec.kind === "column" || spec.kind === "column_optional") return true;
       if (spec.kind === "column_numeric" || spec.kind === "column_numeric_optional")
         return t === "numeric";
       if (spec.kind === "column_rangeable") return t === "numeric" || t === "temporal";
@@ -40,12 +58,14 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
       <div className="flex flex-col gap-1.5">
         {label}
         <select
+          id={fieldId}
+          aria-labelledby={labelId}
           value={val}
           onChange={(e) => onChange(e.target.value)}
           className={`${INPUT_CLASSES} ${val === "" ? "text-textmute" : "text-text"}`}
         >
           {optional ? (
-            <option value="">(None - count rows)</option>
+            <option value="">{optionalPlaceholder}</option>
           ) : (
             <option value="" disabled hidden>
               Select a column...
@@ -64,11 +84,27 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
   if (spec.kind === "columns_multi") {
     return (
       <MultiSelect
+        id={fieldId}
+        labelId={labelId}
         label={spec.label}
         options={schema.map((c) => c.name)}
         selected={(value as string[]) ?? []}
         onChange={onChange}
         placeholder="Select columns (empty = all)..."
+      />
+    );
+  }
+
+  if (spec.kind === "columns_numeric_multi") {
+    return (
+      <MultiSelect
+        id={fieldId}
+        labelId={labelId}
+        label={spec.label}
+        options={schema.filter((c) => c.type === "numeric").map((c) => c.name)}
+        selected={(value as string[]) ?? []}
+        onChange={onChange}
+        placeholder="Select number fields..."
       />
     );
   }
@@ -81,6 +117,8 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
       <div className="flex flex-col gap-1.5">
         {label}
         <select
+          id={fieldId}
+          aria-labelledby={labelId}
           value={val}
           onChange={(e) => onChange(e.target.value)}
           className={`${INPUT_CLASSES} ${val === "" ? "text-textmute" : "text-text"}`}
@@ -102,6 +140,8 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
     const distincts = colStats?.distinct_values ?? [];
     return (
       <MultiSelect
+        id={fieldId}
+        labelId={labelId}
         label={spec.label}
         options={distincts.map((v) => String(v))}
         selected={(value as string[]) ?? []}
@@ -118,6 +158,8 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
       <div className="flex flex-col gap-1.5">
         {label}
         <select
+          id={fieldId}
+          aria-labelledby={labelId}
           value={val}
           onChange={(e) => onChange(e.target.value)}
           className={`${INPUT_CLASSES} ${val === "" ? "text-textmute" : "text-text"}`}
@@ -135,12 +177,30 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
     );
   }
 
+  if (spec.kind === "mapping_pairs") {
+    return (
+      <div className="flex flex-col gap-1.5">
+        {label}
+        <textarea
+          id={fieldId}
+          aria-labelledby={labelId}
+          value={(value as string) ?? ""}
+          onChange={(e) => onChange(e.target.value)}
+          className={`${INPUT_CLASSES} text-text min-h-28 resize-y leading-relaxed`}
+          placeholder={"1 = Credit card\n2 = Cash"}
+        />
+      </div>
+    );
+  }
+
   if (spec.kind === "number" || spec.kind === "int") {
     if (parentType === "temporal") {
       return (
         <div className="flex flex-col gap-1.5">
           {label}
           <input
+            id={fieldId}
+            aria-labelledby={labelId}
             type="datetime-local"
             value={typeof value === "string" ? value.slice(0, 16) : ""}
             onChange={(e) => onChange(e.target.value)}
@@ -154,6 +214,8 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
       <div className="flex flex-col gap-1.5">
         {label}
         <input
+          id={fieldId}
+          aria-labelledby={labelId}
           type="number"
           step={spec.kind === "int" ? 1 : "any"}
           value={(value as number) ?? 0}
@@ -164,10 +226,54 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
     );
   }
 
+  // ---- Custom builder kinds ----
+  if (spec.kind === "multi_agg") {
+    return (
+      <MultiAggBuilder
+        label={spec.label}
+        value={value as AggSpec[] | undefined}
+        onChange={(v) => onChange(v)}
+        schema={schema}
+      />
+    );
+  }
+  if (spec.kind === "condition_groups") {
+    return (
+      <ConditionGroupsBuilder
+        label={spec.label}
+        value={value as Condition[][] | undefined}
+        onChange={(v) => onChange(v)}
+        schema={schema}
+      />
+    );
+  }
+  // `secondary_dataset` and `secondary_column` are handled by the dedicated
+  // JoinPanel, so they should never reach this generic Field. If they do
+  // (e.g. a notebook recipe replay), fall back to a read-only text input —
+  // safer than crashing or rendering an empty <select>.
+  if (spec.kind === "secondary_dataset" || spec.kind === "secondary_column") {
+    return (
+      <div className="flex flex-col gap-1.5">
+        {label}
+        <input
+          id={fieldId}
+          aria-labelledby={labelId}
+          type="text"
+          value={(value as string) ?? ""}
+          onChange={(e) => onChange(e.target.value)}
+          className={`${INPUT_CLASSES} text-text`}
+          placeholder="Used internally by the Join panel"
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-1.5">
       {label}
       <input
+        id={fieldId}
+        aria-labelledby={labelId}
         type="text"
         value={(value as string) ?? ""}
         onChange={(e) => onChange(e.target.value)}

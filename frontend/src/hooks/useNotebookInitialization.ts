@@ -9,7 +9,7 @@ export function useNotebookInitialization(
 ) {
   const cells = useNotebookStore((s) => s.cells);
   const initNotebook = useNotebookStore((s) => s.initNotebook);
-  const truncateFrom = useNotebookStore((s) => s.truncateFrom);
+  const restoreNotebook = useNotebookStore((s) => s.restoreNotebook);
 
   useEffect(() => {
     if (!session?.has_data || cells.length > 0 || !history) return;
@@ -23,15 +23,17 @@ export function useNotebookInitialization(
       rowCount: root.count,
       lineage: [],
       opChain: [],
+      position: { x: 0, y: 0 },
+      parentId: null,
     });
   }, [session?.has_data, history, cells.length, initNotebook]);
 
   useEffect(() => {
     if (session === undefined) return;
     if (!session.has_data && cells.length > 0) {
-      truncateFrom(0);
+      restoreNotebook([]);
     }
-  }, [session, cells.length, truncateFrom]);
+  }, [session, cells.length, restoreNotebook]);
 
   useEffect(() => {
     if (!session?.has_data || !history || history.states.length === 0) return;
@@ -40,7 +42,7 @@ export function useNotebookInitialization(
     const rootStateId = firstCell.type === "table" ? firstCell.stateId : null;
     const backendRoot = history.states.find((s) => s.parent_id === null) ?? history.states[0];
     if (rootStateId && backendRoot && rootStateId !== backendRoot.id) {
-      truncateFrom(0);
+      restoreNotebook([]);
     }
-  }, [session?.has_data, history, cells, truncateFrom]);
+  }, [session?.has_data, history, cells, restoreNotebook]);
 }

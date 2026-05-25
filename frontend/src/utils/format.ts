@@ -2,6 +2,11 @@ export function formatNumber(n: number): string {
   return n.toLocaleString();
 }
 
+export function formatCount(n: number, singular: string, plural = `${singular}s`): string {
+  const unit = Math.abs(n) === 1 ? singular : plural;
+  return `${formatNumber(n)} ${unit}`;
+}
+
 export function formatCellValue(v: unknown): string {
   if (v === null || v === undefined) return "";
   if (typeof v === "number") {

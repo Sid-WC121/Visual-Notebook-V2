@@ -20,7 +20,6 @@ export function groupColumnsByType(columns: SchemaColumn[]): Map<ColumnType, Sch
 export function useVisualizationPanel(
   cellId: string,
   stateId: string,
-  cellIndex: number,
   onClose: () => void,
 ) {
   const chartTypeId = useVizStore((s) => s.chartTypeId);
@@ -62,9 +61,9 @@ export function useVisualizationPanel(
     for (const s of active.slots) params[s.name] = mySlots[s.name]!.column;
     for (const e of active.extras) params[e.name] = extras[e.name] ?? e.default;
 
-    await appendChartCell(cellIndex, active.id, params);
+    await appendChartCell(cellId, active.id, params);
     if (!useNotebookStore.getState().cascadeError) onClose();
-  }, [allFilled, active, mySlots, extras, appendChartCell, cellIndex, onClose]);
+  }, [allFilled, active, mySlots, extras, appendChartCell, cellId, onClose]);
 
   const makeAssignHandler = useCallback(
     (col: SchemaColumn) => () => {

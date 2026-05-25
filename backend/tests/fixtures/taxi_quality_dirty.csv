@@ -1,0 +1,5 @@
+pickup_time,dropoff_time,passenger_count,trip_distance,pickup_longitude,pickup_latitude,dropoff_longitude,dropoff_latitude,payment_type,fare_amount,overnight_tax,mta_tax,tolls_amount,improvement_surcharge,total_amount
+�2016-01-15 01:00:00,2016-01-15 01:30:00,1,2.0,-73.9,40.7,-73.8,40.8,1,10.0,1.0,0.5,0.0,0.3,11.8
+2016-01-15 01:00:00,2016-01-15 20:30:00,1,2.0,-73.9,40.7,-73.8,40.8,2,10.0,1.0,0.5,0.0,0.3,11.8
+2016-01-15 10:00:00,2016-01-15 10:30:00,0,2.0,-73.9,40.7,-73.8,40.8,2,10.0,0.0,0.5,0.0,0.3,10.8
+2016-01-15 10:00:00,2016-01-15 10:30:00,1,8.0,-73.9,40.7,-73.8,40.8,2,20.0,0.0,0.5,0.0,0.3,20.8

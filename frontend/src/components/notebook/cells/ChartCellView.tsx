@@ -14,16 +14,15 @@ import { buildInteractiveSpec } from "@/utils/charts";
 
 export interface ChartCellViewProps {
   cell: ChartCellData;
-  cellIndex: number;
 }
 
-export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
+export function ChartCellView({ cell }: ChartCellViewProps) {
   const echartsRef = useRef<ReactECharts>(null);
-  const truncateFrom = useNotebookStore((s) => s.truncateFrom);
+  const deleteSubtree = useNotebookStore((s) => s.deleteSubtree);
   const setStoredTimelineRange = useNotebookStore((s) => s.setChartTimelineRange);
 
   const { filterHint, setFilterHint, timelineRange, setTimelineRange, applyFilter, filtering } =
-    useChartFiltering(cell.id, cellIndex, cell.opId, cell.timelineRange);
+    useChartFiltering(cell.id, cell.opId, cell.timelineRange);
 
   const spec = buildInteractiveSpec(cell.opId, cell.spec, timelineRange);
 
@@ -66,7 +65,7 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
           filtering={filtering}
           filterHint={filterHint}
           onExportPng={exportPng}
-          onTruncate={() => truncateFrom(cellIndex)}
+          onTruncate={() => deleteSubtree(cell.id)}
         />
 
         <div className="relative">
@@ -76,7 +75,7 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
             </div>
           )}
           {cell.opId === "viz_map" ? (
-            <MapCanvas payload={cell.spec as unknown as MapPayload} />
+            <MapCanvas payload={cell.spec as unknown as MapPayload} chartId={cell.id} />
           ) : (
             <EChartsWrapper spec={spec} onEvents={onEvents} echartsRef={echartsRef} />
           )}
@@ -94,7 +93,7 @@ export function ChartCellView({ cell, cellIndex }: ChartCellViewProps) {
         </div>
       </div>
 
-      <CellActionArea cellId={cell.id} stateId={cell.sourceStateId} cellIndex={cellIndex} />
+      <CellActionArea cellId={cell.id} stateId={cell.sourceStateId} />
     </div>
   );
 }

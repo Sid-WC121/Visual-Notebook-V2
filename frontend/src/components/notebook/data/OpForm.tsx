@@ -1,6 +1,7 @@
 import { useSchema } from "@/hooks/api/useSchema";
 import { useOpForm } from "@/hooks/useOpForm";
 import type { OperationDef } from "@/types/operations";
+import type { ParamSpec } from "@/types/operations";
 import { Field } from "@/components/ui/Field";
 import { Button, ButtonSpinner } from "@/components/ui/Button";
 import { ChevronLeft } from "lucide-react";
@@ -14,9 +15,45 @@ export interface OpFormProps {
   error: string | null;
 }
 
+function isParamVisible(op: OperationDef, paramName: string, values: Record<string, unknown>) {
+  if (op.id === "filter_range") {
+    if (paramName === "value") return values.compare_to !== "column";
+    if (paramName === "max_value") return values.operator === "between";
+    if (paramName === "right_column") return values.compare_to === "column";
+  }
+  if (op.id === "derive_conditional_value") {
+    if (paramName === "if_value") return values.compare_to !== "column";
+    if (paramName === "right_column") return values.compare_to === "column";
+  }
+  return true;
+}
+
+function resolveParamSpec(
+  op: OperationDef,
+  spec: ParamSpec,
+  values: Record<string, unknown>,
+): ParamSpec {
+  if (op.id === "filter_range" && spec.name === "value") {
+    return {
+      ...spec,
+      label: values.operator === "between" ? "Lower value" : "Value",
+    };
+  }
+  if (op.id === "filter_range" && spec.name === "max_value") {
+    return { ...spec, label: "Upper value" };
+  }
+  if (spec.name === "right_column" && values.compare_to === "column") {
+    return { ...spec, label: "Other field" };
+  }
+  return spec;
+}
+
 export function OpForm({ op, stateId, onBack, onApply, isPending, error }: OpFormProps) {
   const { data: schema } = useSchema(stateId);
   const { values, setValues, isValid, colStats, columnParamName } = useOpForm(op, stateId);
+  const visibleParams = op.params
+    .filter((p) => isParamVisible(op, p.name, values))
+    .map((p) => resolveParamSpec(op, p, values));
 
   return (
     <div className="flex flex-col gap-4">
@@ -36,7 +73,7 @@ export function OpForm({ op, stateId, onBack, onApply, isPending, error }: OpFor
         <p className="text-textdim text-[13px]">No parameters required.</p>
       ) : (
         <div className="flex flex-col gap-3">
-          {op.params.map((p) => {
+          {visibleParams.map((p) => {
             const depColName = p.depends_on ? values[p.depends_on] : undefined;
             const depCol = schema?.columns.find((c) => c.name === depColName);
             return (

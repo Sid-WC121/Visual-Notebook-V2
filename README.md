@@ -50,6 +50,23 @@ npm run dev
 
 Frontend at http://localhost:5173 (Vite proxies `/api/*` to the backend).
 
+## Run via Docker
+
+Single-command launch of both backend and frontend with live reload:
+
+```bash
+docker compose -f docker-compose.dev.yml up --build
+```
+
+Same URLs as the local workflow — backend on `:8000`, frontend on `:5173`.
+The frontend's Vite proxy points at the `backend` service via the
+`VITE_API_PROXY_TARGET` env var (set inside the compose file). Source
+folders are bind-mounted so file edits hot-reload as usual; the frontend
+also uses an anonymous volume on `/app/node_modules` so the image's deps
+aren't shadowed by the host bind.
+
+Stop with `Ctrl+C` then `docker compose -f docker-compose.dev.yml down`.
+
 ## Layers
 
 - **`backend/visual_notebook/data/`** — Polars-only loaders and schema inspection.

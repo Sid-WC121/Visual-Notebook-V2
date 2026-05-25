@@ -1,6 +1,6 @@
 import { useReset } from "@/hooks/api/useReset";
 import { useSession } from "@/hooks/api/useSession";
-import { formatNumber } from "@/utils/format";
+import { formatCount } from "@/utils/format";
 import { useNotebookStore } from "@/store/notebook";
 import { Download, Upload, Save } from "lucide-react";
 import { Button, ButtonProgress } from "@/components/ui/Button";
@@ -48,7 +48,7 @@ export function Header({ totalRows }: HeaderProps) {
         {hasData ? (
           <>
             <span className="text-text font-semibold">{session?.dataset_name}</span>
-            {totalRows !== undefined ? <span>· {formatNumber(totalRows)} rows</span> : null}
+            {totalRows !== undefined ? <span>· {formatCount(totalRows, "row")}</span> : null}
             <Button
               onClick={onSaveNotebook}
               className="ml-3"
