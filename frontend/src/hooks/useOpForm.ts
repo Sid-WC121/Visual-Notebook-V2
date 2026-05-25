@@ -89,6 +89,7 @@ export function useOpForm(op: OperationDef, stateId: string) {
       "column",
       "column_numeric",
       "column_categorical",
+      "column_categorical_optional",
       "column_temporal",
       "column_numeric_optional",
       "column_optional",
@@ -167,6 +168,7 @@ export function useOpForm(op: OperationDef, stateId: string) {
     if (p.kind.startsWith("column")) {
       if (
         p.kind === "column_numeric_optional" ||
+        p.kind === "column_categorical_optional" ||
         p.kind === "column_optional" ||
         p.kind === "columns_multi"
       )

@@ -28,25 +28,30 @@ export function VisualizationPanel({ cellId, stateId, onClose }: VisualizationPa
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-1.5">
-        {CHART_TYPES.map((c) => (
-          <Button
-            key={c.id}
-            onClick={() => setChartTypeId(c.id)}
-            variant={chartTypeId === c.id ? "primary" : "secondary"}
-            size="sm"
-            className="rounded-full"
-          >
-            {c.icon}
-            {c.label}
-          </Button>
-        ))}
+      <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          {CHART_TYPES.map((c) => (
+            <Button
+              key={c.id}
+              onClick={() => setChartTypeId(c.id)}
+              variant={chartTypeId === c.id ? "primary" : "secondary"}
+              size="sm"
+              className="rounded-full"
+            >
+              {c.icon}
+              {c.label}
+            </Button>
+          ))}
+        </div>
+        {active.description && (
+          <div className="text-[12px] text-textmute italic ml-1">{active.description}</div>
+        )}
       </div>
 
       <div className="flex gap-3">
         <div className="shrink-0 w-45">
           <Label variant="mute" className="mb-2">
-            Colonne
+            Columns
           </Label>
           <div className="flex flex-col gap-1">
             {TYPE_ORDER.map((type) => {
