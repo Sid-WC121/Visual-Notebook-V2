@@ -33,11 +33,15 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
     spec.kind === "column" ||
     spec.kind === "column_numeric" ||
     spec.kind === "column_categorical" ||
+    spec.kind === "column_categorical_optional" ||
     spec.kind === "column_temporal" ||
     spec.kind === "column_numeric_optional" ||
     spec.kind === "column_optional"
   ) {
-    const optional = spec.kind === "column_numeric_optional" || spec.kind === "column_optional";
+    const optional =
+      spec.kind === "column_numeric_optional" ||
+      spec.kind === "column_categorical_optional" ||
+      spec.kind === "column_optional";
     const optionalPlaceholder =
       spec.kind === "column_numeric_optional" && spec.name === "value"
         ? "(None - count rows)"
@@ -47,7 +51,8 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
       if (spec.kind === "column_numeric" || spec.kind === "column_numeric_optional")
         return t === "numeric";
       if (spec.kind === "column_rangeable") return t === "numeric" || t === "temporal";
-      if (spec.kind === "column_categorical") return t === "categorical" || t === "boolean";
+      if (spec.kind === "column_categorical" || spec.kind === "column_categorical_optional")
+        return t === "categorical" || t === "boolean";
       if (spec.kind === "column_temporal") return t === "temporal";
       return true;
     };

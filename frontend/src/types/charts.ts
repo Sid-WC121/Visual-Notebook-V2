@@ -23,6 +23,7 @@ export interface ChartExtra {
 export interface ChartType {
   id: string;
   label: string;
+  description?: string;
   icon: ReactNode;
   slots: ChartSlot[];
   extras: ChartExtra[];

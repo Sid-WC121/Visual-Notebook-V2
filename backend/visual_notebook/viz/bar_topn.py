@@ -72,6 +72,22 @@ def bar_topn(df: pl.DataFrame, params: dict) -> dict:
                 "fontWeight": "500",
             },
         }],
+        "dataZoom": [
+            {
+                "type": "slider",
+                "yAxisIndex": 0,
+                "right": 10,
+                "width": 15,
+                "show": shown > 15,
+                "start": max(0, 100 - (15 / shown * 100)) if shown > 15 else 0,
+                "end": 100,
+            },
+            {
+                "type": "inside",
+                "yAxisIndex": 0,
+                "disabled": shown <= 15,
+            },
+        ],
         "_column": column,
     }
 
