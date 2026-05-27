@@ -44,4 +44,14 @@ export interface ChartCellData {
   parentId: string | null;
 }
 
-export type CellData = TableCellData | ChartCellData;
+export interface TextCellData {
+  id: string;
+  type: "text";
+  content: string;
+  width: number;
+  height: number;
+  position: NodePosition;
+  parentId: string | null;
+}
+
+export type CellData = TableCellData | ChartCellData | TextCellData;

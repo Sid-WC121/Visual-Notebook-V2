@@ -17,7 +17,7 @@ export async function applyChainAndCascade(
 ): Promise<CellData[]> {
   const effectiveParentId = options?.parentIdOverride ?? parentId;
   const parent = currentCells.find((c) => c.id === effectiveParentId);
-  if (!parent) return currentCells;
+  if (!parent || parent.type === "text") return currentCells;
 
   const parentStateId = parent.type === "table" ? parent.stateId : parent.sourceStateId;
   const parentLineage = parent.lineage;
@@ -43,7 +43,8 @@ export async function applyChainAndCascade(
     ? currentCells.find((c) => c.id === options.overwriteId)
     : undefined;
 
-  const position = existingNode?.position ?? nextChildPosition(currentCells, effectiveParentId, "table");
+  const position =
+    existingNode?.position ?? nextChildPosition(currentCells, effectiveParentId, "table");
 
   const inserted: TableCellData = {
     id: insertedId,

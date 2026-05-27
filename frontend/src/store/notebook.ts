@@ -28,8 +28,13 @@ function slotColOffset(i: number): number {
 }
 
 // Width (in grid columns) of a subtree rooted at nodeId
+/** Return only data children (not text/comment cells) for tree layout. */
+function dataChildren(cells: CellData[], nodeId: string): CellData[] {
+  return cells.filter((c) => c.parentId === nodeId && c.type !== "text");
+}
+
 function subtreeWidth(cells: CellData[], nodeId: string): number {
-  const children = cells.filter((c) => c.parentId === nodeId);
+  const children = dataChildren(cells, nodeId);
   if (children.length === 0) return 1;
   return children.reduce((sum, c) => sum + subtreeWidth(cells, c.id), 0);
 }
@@ -44,7 +49,7 @@ function layoutSubtree(
   baseY: number,
   positions: Map<string, NodePosition>,
 ): number {
-  const children = cells.filter((c) => c.parentId === nodeId);
+  const children = dataChildren(cells, nodeId);
   if (children.length === 0) {
     positions.set(nodeId, { x: leftX, y: baseY });
     return 1;
@@ -72,9 +77,13 @@ export function nextChildPosition(
   const parentCol = Math.round(parent.position.x / GRID.cellW);
   const childRow = Math.round(parent.position.y / GRID.cellH) + 1;
 
-  // Build set of all currently occupied (col, row) slots
+  // Build set of all currently occupied (col, row) slots — ignore text cells
   const occupied = new Set(
-    cells.map((c) => `${Math.round(c.position.x / GRID.cellW)},${Math.round(c.position.y / GRID.cellH)}`),
+    cells
+      .filter((c) => c.type !== "text")
+      .map(
+        (c) => `${Math.round(c.position.x / GRID.cellW)},${Math.round(c.position.y / GRID.cellH)}`,
+      ),
   );
 
   // Scan slots in order (center, right, left, …) and return the first free one
@@ -110,6 +119,9 @@ interface NotebookState {
     params: Record<string, unknown>,
   ) => Promise<void>;
 
+  appendTextCell: (parentId: string | null) => void;
+  updateCell: (cellId: string, patch: Record<string, unknown>) => void;
+
   setChartTimelineRange: (cellId: string, range: TimelineRange | null) => void;
 
   formatTree: () => void;
@@ -123,11 +135,9 @@ export const useNotebookStore = create<NotebookState>()(
       isCascading: false,
       cascadeError: null,
 
-      initNotebook: (root) =>
-        set({ cells: [root], isCascading: false, cascadeError: null }),
+      initNotebook: (root) => set({ cells: [root], isCascading: false, cascadeError: null }),
 
-      restoreNotebook: (cells) =>
-        set({ cells, isCascading: false, cascadeError: null }),
+      restoreNotebook: (cells) => set({ cells, isCascading: false, cascadeError: null }),
 
       deleteSubtree: (nodeId) => {
         const cells = get().cells;
@@ -187,7 +197,7 @@ export const useNotebookStore = create<NotebookState>()(
       appendChartCell: async (parentId, opId, params) => {
         const cells = get().cells;
         const parent = cells.find((c) => c.id === parentId);
-        if (!parent) return;
+        if (!parent || parent.type === "text") return;
 
         const stateId = parent.type === "table" ? parent.stateId : parent.sourceStateId;
         if (!stateId) return;
@@ -225,6 +235,36 @@ export const useNotebookStore = create<NotebookState>()(
           set({ isCascading: false, cascadeError: msg });
         }
       },
+
+      appendTextCell: (parentId) => {
+        const cells = get().cells;
+        let position: NodePosition;
+        if (parentId) {
+          const parent = cells.find((c) => c.id === parentId);
+          position = parent
+            ? { x: parent.position.x + 340, y: parent.position.y + 30 }
+            : { x: 100, y: 100 };
+        } else {
+          // Find a free spot
+          const maxX = cells.length > 0 ? Math.max(...cells.map((c) => c.position.x)) : 0;
+          position = { x: maxX + 340, y: 100 };
+        }
+        const cell: import("@/types/notebook").TextCellData = {
+          id: crypto.randomUUID(),
+          type: "text",
+          content: "",
+          width: 320,
+          height: 160,
+          position,
+          parentId,
+        };
+        set((s) => ({ cells: [...s.cells, cell] }));
+      },
+
+      updateCell: (cellId, patch) =>
+        set((s) => ({
+          cells: s.cells.map((c) => (c.id === cellId ? { ...c, ...patch } : c)),
+        })),
 
       setChartTimelineRange: (cellId, range) =>
         set((s) => ({

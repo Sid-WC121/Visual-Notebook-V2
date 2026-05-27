@@ -8,8 +8,14 @@ export interface CellActionAreaProps {
 }
 
 export function CellActionArea({ cellId, stateId }: CellActionAreaProps) {
-  const { open, cellId: activeCellId, mode, openManipulation, openVisualization, close } =
-    useSidebarStore();
+  const {
+    open,
+    cellId: activeCellId,
+    mode,
+    openManipulation,
+    openVisualization,
+    close,
+  } = useSidebarStore();
 
   const isActiveManip = open && activeCellId === cellId && mode === "manipulation";
   const isActiveViz = open && activeCellId === cellId && mode === "visualization";

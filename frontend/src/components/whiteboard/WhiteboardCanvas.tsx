@@ -17,6 +17,7 @@ import { useUiStore } from "@/store/ui";
 import { useFocusChain } from "@/hooks/useFocusChain";
 import { TableNode } from "@/components/whiteboard/nodes/TableNode";
 import { ChartNode } from "@/components/whiteboard/nodes/ChartNode";
+import { TextNode } from "@/components/whiteboard/nodes/TextNode";
 import { GhostNode } from "@/components/whiteboard/nodes/GhostNode";
 import { CanvasToolbar } from "@/components/whiteboard/CanvasToolbar";
 import { FocusChainHUD } from "@/components/whiteboard/FocusChainHUD";
@@ -28,6 +29,7 @@ const GHOST_ID = "__drag-ghost__";
 const nodeTypes = {
   tableNode: TableNode,
   chartNode: ChartNode,
+  textNode: TextNode,
   ghostNode: GhostNode,
 };
 
@@ -44,19 +46,21 @@ type ReactFlowActions = {
 type ContextMenuState = { x: number; y: number; nodeId: string | null };
 
 // Bridge rendered inside <ReactFlow> to keep actions ref fresh.
-function ReactFlowBridge({ actionsRef }: { actionsRef: React.MutableRefObject<ReactFlowActions | null> }) {
+function ReactFlowBridge({
+  actionsRef,
+}: {
+  actionsRef: React.MutableRefObject<ReactFlowActions | null>;
+}) {
   const { fitView, setCenter, getNode } = useReactFlow();
-  actionsRef.current = { fitView, setCenter, getNode } as ReactFlowActions;
+  useEffect(() => {
+    actionsRef.current = { fitView, setCenter, getNode } as ReactFlowActions;
+  }, [fitView, setCenter, getNode, actionsRef]);
   return null;
 }
 
 // Zoom the viewport onto a specific node using setCenter + calculated zoom.
 // More reliable than fitView({ nodes: [...] }) across ReactFlow versions.
-function zoomToNode(
-  rf: ReactFlowActions,
-  nodeId: string,
-  duration = 500,
-) {
+function zoomToNode(rf: ReactFlowActions, nodeId: string, duration = 500) {
   const node = rf.getNode(nodeId);
   if (!node) return;
   const container = document.querySelector(".react-flow");
@@ -68,23 +72,25 @@ function zoomToNode(
 }
 
 function cellsToNodes(cells: CellData[]): Node[] {
-  return cells.map((cell) => ({
-    id: cell.id,
-    type: cell.type === "table" ? "tableNode" : "chartNode",
-    position: cell.position,
-    data: cell as unknown as Record<string, unknown>,
-    dragHandle: undefined,
-    // Explicit width/height hint so the MiniMap has dimensions to render
-    // the node dots, even before ReactFlow measures the DOM. These match
-    // the NODE_W / NODE_H constants used by the focus/zoom helpers.
-    width: NODE_W,
-    height: NODE_H,
-  }));
+  return cells.map((cell) => {
+    const isText = cell.type === "text";
+    const w = isText ? (cell as import("@/types/notebook").TextCellData).width || 400 : NODE_W;
+    const h = isText ? (cell as import("@/types/notebook").TextCellData).height || 200 : NODE_H;
+    return {
+      id: cell.id,
+      type: cell.type === "table" ? "tableNode" : cell.type === "text" ? "textNode" : "chartNode",
+      position: cell.position,
+      data: cell as unknown as Record<string, unknown>,
+      dragHandle: undefined,
+      width: w,
+      height: h,
+    };
+  });
 }
 
 function cellsToEdges(cells: CellData[]): Edge[] {
   return cells
-    .filter((c) => c.parentId !== null)
+    .filter((c) => c.parentId !== null && c.type !== "text")
     .map((c) => {
       const parent = cells.find((p) => p.id === c.parentId);
       const deltaX = parent ? c.position.x - parent.position.x : 0;
@@ -128,6 +134,7 @@ function WhiteboardCanvasInner() {
   const updateNodePosition = useNotebookStore((s) => s.updateNodePosition);
   const formatTree = useNotebookStore((s) => s.formatTree);
   const centerAndAlign = useNotebookStore((s) => s.centerAndAlign);
+  const appendTextCell = useNotebookStore((s) => s.appendTextCell);
 
   const focusedChain = useUiStore((s) => s.focusedChain);
   const focusedIndex = useUiStore((s) => s.focusedIndex);
@@ -191,16 +198,13 @@ function WhiteboardCanvasInner() {
     [updateNodePosition, cells],
   );
 
-  const onNodeDrag = useCallback(
-    (_: React.MouseEvent, node: Node) => {
-      if (node.id === GHOST_ID) return;
-      setDragPos({ id: node.id, x: node.position.x, y: node.position.y });
-      const tx = Math.round(node.position.x / GRID.cellW) * GRID.cellW;
-      const ty = Math.round(node.position.y / GRID.cellH) * GRID.cellH;
-      setGhostPos({ x: tx, y: ty });
-    },
-    [],
-  );
+  const onNodeDrag = useCallback((_: React.MouseEvent, node: Node) => {
+    if (node.id === GHOST_ID) return;
+    setDragPos({ id: node.id, x: node.position.x, y: node.position.y });
+    const tx = Math.round(node.position.x / GRID.cellW) * GRID.cellW;
+    const ty = Math.round(node.position.y / GRID.cellH) * GRID.cellH;
+    setGhostPos({ x: tx, y: ty });
+  }, []);
 
   const onNodeDragStop = useCallback(() => {
     setGhostPos(null);
@@ -214,7 +218,11 @@ function WhiteboardCanvasInner() {
 
   const onPaneContextMenu = useCallback((e: React.MouseEvent | MouseEvent) => {
     e.preventDefault();
-    setContextMenu({ x: (e as React.MouseEvent).clientX, y: (e as React.MouseEvent).clientY, nodeId: null });
+    setContextMenu({
+      x: (e as React.MouseEvent).clientX,
+      y: (e as React.MouseEvent).clientY,
+      nodeId: null,
+    });
   }, []);
 
   const closeMenu = useCallback(() => setContextMenu(null), []);
@@ -237,7 +245,8 @@ function WhiteboardCanvasInner() {
       goTo(focusedIndex + direction, focusedChain);
     };
     el.addEventListener("wheel", onWheel, { passive: false, capture: true });
-    return () => el.removeEventListener("wheel", onWheel, { capture: true } as EventListenerOptions);
+    return () =>
+      el.removeEventListener("wheel", onWheel, { capture: true } as EventListenerOptions);
   }, [isFocusMode, focusedIndex, focusedChain, goTo]);
 
   return (
@@ -312,20 +321,43 @@ function WhiteboardCanvasInner() {
                   >
                     Focus and Align
                   </button>
+                  <div className="my-1 border-t border-border" />
+                  <button
+                    className="w-full px-3 py-1.5 text-left text-text hover:bg-panel2 transition-colors"
+                    onClick={() => {
+                      const nodeId = contextMenu.nodeId!;
+                      closeMenu();
+                      appendTextCell(nodeId);
+                    }}
+                  >
+                    Add Comment
+                  </button>
                 </>
               ) : (
-                <button
-                  className="w-full px-3 py-1.5 text-left text-text hover:bg-panel2 transition-colors"
-                  onClick={() => {
-                    closeMenu();
-                    formatTree();
-                    setTimeout(() => {
-                      actionsRef.current?.fitView({ duration: 500 });
-                    }, 80);
-                  }}
-                >
-                  Format Tree
-                </button>
+                <>
+                  <button
+                    className="w-full px-3 py-1.5 text-left text-text hover:bg-panel2 transition-colors"
+                    onClick={() => {
+                      closeMenu();
+                      appendTextCell(null);
+                    }}
+                  >
+                    Add Comment
+                  </button>
+                  <div className="my-1 border-t border-border" />
+                  <button
+                    className="w-full px-3 py-1.5 text-left text-text hover:bg-panel2 transition-colors"
+                    onClick={() => {
+                      closeMenu();
+                      formatTree();
+                      setTimeout(() => {
+                        actionsRef.current?.fitView({ duration: 500 });
+                      }, 80);
+                    }}
+                  >
+                    Format Tree
+                  </button>
+                </>
               )}
             </div>
           </>,

@@ -11,20 +11,30 @@ import { NodeActions } from "@/components/whiteboard/nodes/NodeActions";
 import { formatCount } from "@/utils/format";
 import type { TableCellData } from "@/types/notebook";
 
-export const TableNode = memo(function TableNode({ data }: NodeProps) {
+export const TableNode = memo(function TableNode({ data, id }: NodeProps) {
   const cell = data as unknown as TableCellData;
   const isRoot = cell.parentId === null;
   const deleteSubtree = useNotebookStore((s) => s.deleteSubtree);
 
   return (
-    <div className="w-[920px]">
-      <Handle type="target" position={Position.Top} id="top" className="!bg-slate-400 !w-2.5 !h-2.5" />
+    <div className="w-[920px]" data-id={id}>
+      <Handle
+        type="target"
+        position={Position.Top}
+        id="top"
+        className="!bg-slate-400 !w-2.5 !h-2.5"
+      />
 
       <div className="flex flex-col">
         <div className="bg-panel border border-border rounded-lg shadow-card overflow-hidden">
           <header className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-panel2 border-b border-border h-13">
             <div className="flex items-center gap-2 min-w-0 flex-1">
-              <Label variant="accent" size="sm" tracking="wider" className="shrink-0 flex items-center gap-1.5">
+              <Label
+                variant="accent"
+                size="sm"
+                tracking="wider"
+                className="shrink-0 flex items-center gap-1.5"
+              >
                 {isRoot ? <Database size={14} /> : <Table size={14} />}
                 {isRoot ? "Dataset" : "Table"}
               </Label>
@@ -67,9 +77,24 @@ export const TableNode = memo(function TableNode({ data }: NodeProps) {
         </div>
       </div>
 
-      <Handle type="source" position={Position.Bottom} id="bottom" className="!bg-slate-400 !w-2.5 !h-2.5" />
-      <Handle type="source" position={Position.Left} id="left" className="!bg-slate-400 !w-2.5 !h-2.5" />
-      <Handle type="source" position={Position.Right} id="right" className="!bg-slate-400 !w-2.5 !h-2.5" />
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        id="bottom"
+        className="!bg-slate-400 !w-2.5 !h-2.5"
+      />
+      <Handle
+        type="source"
+        position={Position.Left}
+        id="left"
+        className="!bg-slate-400 !w-2.5 !h-2.5"
+      />
+      <Handle
+        type="source"
+        position={Position.Right}
+        id="right"
+        className="!bg-slate-400 !w-2.5 !h-2.5"
+      />
     </div>
   );
 });
