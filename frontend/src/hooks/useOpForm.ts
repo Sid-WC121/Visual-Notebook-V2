@@ -93,6 +93,8 @@ export function useOpForm(op: OperationDef, stateId: string) {
       "column_temporal",
       "column_numeric_optional",
       "column_optional",
+      "column_geo_lat",
+      "column_geo_lon",
     ].includes(p.kind),
   )?.name;
   const chosenColumn = (columnParamName ? values[columnParamName] : "") as string;

@@ -1,4 +1,11 @@
-export type ColumnType = "numeric" | "categorical" | "temporal" | "boolean" | "other";
+export type ColumnType =
+  | "numeric"
+  | "categorical"
+  | "temporal"
+  | "boolean"
+  | "geo_lat"
+  | "geo_lon"
+  | "other";
 
 export interface SchemaColumn {
   name: string;

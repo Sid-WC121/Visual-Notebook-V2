@@ -22,6 +22,15 @@ interface UiState {
   sidebarCollapsed: boolean;
   setSidebarPosition: (pos: { x: number; y: number }) => void;
   toggleSidebarCollapsed: () => void;
+
+  // ---- Fit-view request counter ----
+  /**
+   * Monotonically increases whenever code outside the canvas (e.g. notebook
+   * import) wants the canvas to recenter on the current cells. The canvas
+   * watches this in an effect; each increment triggers one `fitView()` call.
+   */
+  fitViewRequestId: number;
+  requestFitView: () => void;
 }
 
 const DEFAULT_SIDEBAR_POS = { x: 24, y: 80 };
@@ -42,4 +51,7 @@ export const useUiStore = create<UiState>((set) => ({
   sidebarCollapsed: false,
   setSidebarPosition: (pos) => set({ sidebarPosition: pos }),
   toggleSidebarCollapsed: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+
+  fitViewRequestId: 0,
+  requestFitView: () => set((s) => ({ fitViewRequestId: s.fitViewRequestId + 1 })),
 }));

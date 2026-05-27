@@ -132,8 +132,8 @@ export const CHART_TYPES: ChartType[] = [
     description: "Plots latitude / longitude points on an interactive base map.",
     icon: React.createElement(Map, { size: 14 }),
     slots: [
-      { name: "lat", label: "Latitude", accepts: "numeric" },
-      { name: "lon", label: "Longitude", accepts: "numeric" },
+      { name: "lat", label: "Latitude (geo-tagged)", accepts: "geo_lat" },
+      { name: "lon", label: "Longitude (geo-tagged)", accepts: "geo_lon" },
     ],
     extras: [],
   },

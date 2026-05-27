@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import {
   ReactFlow,
   ReactFlowProvider,
-  Controls,
   MarkerType,
   Panel,
   useReactFlow,
@@ -13,6 +12,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useNotebookStore, GRID } from "@/store/notebook";
+import { useUiStore } from "@/store/ui";
 import { TableNode } from "@/components/whiteboard/nodes/TableNode";
 import { ChartNode } from "@/components/whiteboard/nodes/ChartNode";
 import { GhostNode } from "@/components/whiteboard/nodes/GhostNode";
@@ -202,6 +202,11 @@ function WhiteboardCanvasInner() {
   const updateNodePosition = useNotebookStore((s) => s.updateNodePosition);
   const formatTree = useNotebookStore((s) => s.formatTree);
   const centerAndAlign = useNotebookStore((s) => s.centerAndAlign);
+  // External "fit view" requests — currently fired after notebook import so
+  // the user sees the restored cells instead of stale viewport coords.
+  // (The wheel-hijack focus-chain integration that used to live here was
+  // removed on main; we only keep the `fitViewRequestId` selector.)
+  const fitViewRequestId = useUiStore((s) => s.fitViewRequestId);
 
   const [ghostPos, setGhostPos] = useState<{ x: number; y: number } | null>(null);
   const [dragPos, setDragPos] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -324,6 +329,20 @@ function WhiteboardCanvasInner() {
       el.removeEventListener("wheel", onWheel, { capture: true } as EventListenerOptions);
   }, []);
 
+  // External "fit view" requests — currently fired after notebook import so
+  // the user sees the restored cells instead of stale viewport coords.
+  // We skip the first tick (id === 0) so this doesn't fight with ReactFlow's
+  // initial `fitView` prop on mount.
+  useEffect(() => {
+    if (fitViewRequestId === 0) return;
+    // Wait one frame so the newly-restored cells have a chance to render
+    // before we measure their bounding box.
+    const id = window.setTimeout(() => {
+      actionsRef.current?.fitView({ duration: 350 });
+    }, 100);
+    return () => window.clearTimeout(id);
+  }, [fitViewRequestId]);
+
   return (
     <div ref={wrapperRef} className="w-full h-full">
       <ReactFlow
@@ -353,7 +372,6 @@ function WhiteboardCanvasInner() {
         <Panel position="top-center" className="!m-0">
           <FocusChainHUD />
         </Panel>
-        <Controls position="bottom-left" />
         <Panel position="bottom-right" className="!m-3">
           <GraphMiniMap />
         </Panel>

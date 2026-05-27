@@ -13,15 +13,17 @@ import { SimpleTooltip } from "@/components/ui/Tooltip";
 import { Label } from "@/components/ui/Label";
 import { NodeActions } from "@/components/whiteboard/nodes/NodeActions";
 import { FILTER_HINTS } from "@/constants/charts";
+import { useNodeAutoResize } from "@/hooks/useNodeAutoResize";
 import { buildInteractiveSpec } from "@/utils/charts";
 import type { ChartCellData } from "@/types/notebook";
 import type { MapPayload } from "@/types/execution";
 
-export const ChartNode = memo(function ChartNode({ data }: NodeProps) {
+export const ChartNode = memo(function ChartNode({ id, data }: NodeProps) {
   const cell = data as unknown as ChartCellData;
   const echartsRef = useRef<ReactECharts>(null);
   const deleteSubtree = useNotebookStore((s) => s.deleteSubtree);
   const setStoredTimelineRange = useNotebookStore((s) => s.setChartTimelineRange);
+  const containerRef = useNodeAutoResize(id);
 
   const { filterHint, setFilterHint, timelineRange, setTimelineRange, applyFilter, filtering } =
     useChartFiltering(cell.id, cell.opId, cell.timelineRange);
@@ -57,7 +59,7 @@ export const ChartNode = memo(function ChartNode({ data }: NodeProps) {
   const filterInstruction = FILTER_HINTS[cell.opId];
 
   return (
-    <div className="w-[920px]">
+    <div ref={containerRef} className="w-[920px]">
       <Handle type="target" position={Position.Top} id="top" className="!bg-slate-400 !w-2.5 !h-2.5" />
 
       <div className="flex flex-col">

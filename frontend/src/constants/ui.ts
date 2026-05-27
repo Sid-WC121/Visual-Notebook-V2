@@ -1,5 +1,5 @@
 import type { ColumnType } from "@/types/schema";
-import { Hash, Type, Clock, Check, HelpCircle } from "lucide-react";
+import { Hash, Type, Clock, Check, HelpCircle, MapPin } from "lucide-react";
 import React from "react";
 
 export const TYPE_BADGE_BG: Record<ColumnType, string> = {
@@ -7,6 +7,8 @@ export const TYPE_BADGE_BG: Record<ColumnType, string> = {
   categorical: "bg-emerald-50 text-emerald-700",
   temporal: "bg-amber-50 text-amber-700",
   boolean: "bg-pink-50 text-pink-700",
+  geo_lat: "bg-sky-50 text-sky-700",
+  geo_lon: "bg-cyan-50 text-cyan-700",
   other: "bg-panel3 text-textdim",
 };
 
@@ -15,6 +17,8 @@ export const TYPE_ICONS: Record<ColumnType, React.ElementType> = {
   categorical: Type,
   temporal: Clock,
   boolean: Check,
+  geo_lat: MapPin,
+  geo_lon: MapPin,
   other: HelpCircle,
 };
 
@@ -23,6 +27,8 @@ export const TYPE_BORDER: Record<string, string> = {
   categorical: "border-l-emerald-500",
   temporal: "border-l-amber-500",
   boolean: "border-l-pink-500",
+  geo_lat: "border-l-sky-500",
+  geo_lon: "border-l-cyan-500",
   other: "border-l-slate-300",
 };
 
@@ -31,6 +37,8 @@ export const TYPE_DOT: Record<string, string> = {
   categorical: "bg-emerald-500",
   temporal: "bg-amber-500",
   boolean: "bg-pink-500",
+  geo_lat: "bg-sky-500",
+  geo_lon: "bg-cyan-500",
   other: "bg-slate-300",
 };
 

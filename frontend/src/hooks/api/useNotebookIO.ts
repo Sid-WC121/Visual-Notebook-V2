@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { exportNotebook, importNotebook, uploadFile } from "@/services/api";
 import { useNotebookStore } from "@/store/notebook";
+import { useUiStore } from "@/store/ui";
 import { useErrorStore } from "@/store/error";
 import { K } from "@/constants/keys";
 import type { SessionInfo } from "@/types/session";
@@ -70,6 +71,7 @@ export function useBatchExportCSV() {
 export function useNotebookImport() {
   const qc = useQueryClient();
   const restoreNotebook = useNotebookStore((s) => s.restoreNotebook);
+  const requestFitView = useUiStore((s) => s.requestFitView);
   const setError = useErrorStore((s) => s.setError);
 
   return useMutation({
@@ -85,6 +87,10 @@ export function useNotebookImport() {
       restoreNotebook(data.cells);
       qc.invalidateQueries({ queryKey: K.session });
       qc.invalidateQueries({ queryKey: K.history });
+      // Without this the user is left looking at the previous viewport
+      // (often empty space, because the import positions cells at the
+      // saved coordinates) and assumes nothing was loaded.
+      requestFitView();
     },
     onError: (err: unknown) => {
       setError(errorMessage(err, "Failed to import notebook"));
