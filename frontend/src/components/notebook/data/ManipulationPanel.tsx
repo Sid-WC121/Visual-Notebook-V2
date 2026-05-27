@@ -136,9 +136,7 @@ export function ManipulationPanel({ stateId, cellId, onClose }: ManipulationPane
         <div className="flex items-center gap-2">
           <span className="text-accent">{meta?.icon}</span>
           <h3 className="text-[14px] font-bold text-text">{selectedMenu}</h3>
-          <span className="text-[10px] text-textmute font-mono">
-            {opsInMenu.length} ops
-          </span>
+          <span className="text-[10px] text-textmute font-mono">{opsInMenu.length} ops</span>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           {opsInMenu.map((op) => (

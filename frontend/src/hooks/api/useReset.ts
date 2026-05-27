@@ -11,9 +11,7 @@ export function useReset() {
     onSuccess: async () => {
       useNotebookStore.getState().restoreNotebook([]);
       qc.setQueryData<SessionInfo | undefined>(K.session, (current) =>
-        current
-          ? { ...current, has_data: false, dataset_name: null, last_error: null }
-          : current,
+        current ? { ...current, has_data: false, dataset_name: null, last_error: null } : current,
       );
       await qc.cancelQueries();
       qc.removeQueries({ queryKey: ["preview"] });

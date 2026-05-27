@@ -39,9 +39,10 @@ export function Slot({ cellId, slot }: SlotProps) {
     >
       <div className="text-[10px] uppercase tracking-[1px] text-textmute font-bold mb-2 flex items-center justify-between">
         {slot.label}
-        {slot.accepts !== "any" ? (
-          <span className="text-[9px] font-normal opacity-60">({slot.accepts})</span>
-        ) : null}
+        <span className="text-[9px] font-normal opacity-60">
+          {slot.accepts !== "any" ? `(${slot.accepts})` : ""}
+          {slot.optional ? " optional" : ""}
+        </span>
       </div>
       {filled ? (
         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[12px] text-text font-mono bg-panel border border-border shadow-xs animate-in fade-in zoom-in duration-200">

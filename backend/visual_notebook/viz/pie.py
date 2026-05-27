@@ -90,3 +90,21 @@ def pie(df: pl.DataFrame, params: dict) -> dict:
         }],
         "_column": col,
     }
+
+
+METADATA = {
+    "id": "viz_pie",
+    "label": "Pie Chart",
+    "description": "Displays the top categories as proportional slices.",
+    "category": "distribution",
+    "tags": ["pie", "proportion", "categorical", "slices", "donut"],
+    "icon": "pie-chart",
+    "slots": [
+        {"name": "column", "label": "Categorical column", "accepts": "categorical"},
+    ],
+    "extras": [
+        {"name": "n", "label": "Top N", "type": "number", "default": 5, "min": 2, "max": 20},
+    ],
+}
+
+apply = pie

@@ -35,9 +35,11 @@ from visual_notebook.api.schemas import (
     SecondaryPreviewResponse,
     SessionInfo,
     UploadResponse,
+    VizCatalogResponse,
 )
 from visual_notebook.data.schema import column_stats, schema_with_dtypes
 from visual_notebook.domain.operations import operations_catalog
+from visual_notebook.viz.catalog import catalog as viz_catalog
 
 router = APIRouter()
 
@@ -194,6 +196,17 @@ def get_column_stats(
 @router.get("/operations", response_model=OperationsCatalog)
 def list_operations() -> OperationsCatalog:
     return OperationsCatalog(operations=operations_catalog())  # type: ignore[arg-type]
+
+
+@router.get("/viz-catalog", response_model=VizCatalogResponse)
+def list_viz_catalog() -> VizCatalogResponse:
+    """Return the full chart catalog with metadata, slots, and extras.
+
+    The frontend uses this to build the chart picker, slot panels, and
+    search/filter functionality dynamically. Adding a new chart type only
+    requires dropping a new module in visual_notebook.viz/.
+    """
+    return VizCatalogResponse(charts=viz_catalog())  # type: ignore[arg-type]
 
 
 @router.post("/execute", response_model=ExecuteResponse)

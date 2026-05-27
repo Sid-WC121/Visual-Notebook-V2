@@ -68,6 +68,21 @@ interface HandlerArgs {
 
 type HandlerFactory = (args: HandlerArgs) => Record<string, (params: unknown) => void>;
 
+/** Helper: build a categorical-click handler for bar / pie / funnel / etc. */
+function _catClickHandler(spec: Record<string, unknown>, colKey: string) {
+  return (
+    params: unknown,
+    applyFilter: (ops: FilterOp[]) => void,
+    setFilterHint: (h: string | null) => void,
+  ) => {
+    const p = params as { name?: string };
+    const col = spec[colKey] as string | undefined;
+    if (!col || !p.name) return;
+    setFilterHint(`Filtering ${col} = "${p.name}"`);
+    applyFilter([{ op_id: "filter_in_values", params: { column: col, values: [p.name] } }]);
+  };
+}
+
 const EVENT_HANDLERS: Record<string, HandlerFactory> = {
   viz_histogram: ({ spec, applyFilter, setFilterHint }) => ({
     click: (params) => {
@@ -85,16 +100,68 @@ const EVENT_HANDLERS: Record<string, HandlerFactory> = {
     mouseout: () => {},
   }),
 
+  viz_bar: ({ spec, applyFilter, setFilterHint }) => ({
+    click: (p) => _catClickHandler(spec, "_x")(p, applyFilter, setFilterHint),
+  }),
+
   viz_bar_topn: ({ spec, applyFilter, setFilterHint }) => ({
+    click: (p) => _catClickHandler(spec, "_column")(p, applyFilter, setFilterHint),
+  }),
+
+  viz_horizontal_bar: ({ spec, applyFilter, setFilterHint }) => ({
+    click: (p) => _catClickHandler(spec, "_column")(p, applyFilter, setFilterHint),
+  }),
+
+  viz_lollipop: ({ spec, applyFilter, setFilterHint }) => ({
+    click: (p) => _catClickHandler(spec, "_column")(p, applyFilter, setFilterHint),
+  }),
+
+  viz_pictorial_bar: ({ spec, applyFilter, setFilterHint }) => ({
+    click: (p) => _catClickHandler(spec, "_column")(p, applyFilter, setFilterHint),
+  }),
+
+  viz_polar_bar: ({ spec, applyFilter, setFilterHint }) => ({
+    click: (p) => _catClickHandler(spec, "_column")(p, applyFilter, setFilterHint),
+  }),
+
+  viz_pie: ({ spec, applyFilter, setFilterHint }) => ({
+    click: (p) => _catClickHandler(spec, "_column")(p, applyFilter, setFilterHint),
+  }),
+
+  viz_donut: ({ spec, applyFilter, setFilterHint }) => ({
+    click: (p) => _catClickHandler(spec, "_column")(p, applyFilter, setFilterHint),
+  }),
+
+  viz_funnel: ({ spec, applyFilter, setFilterHint }) => ({
+    click: (p) => _catClickHandler(spec, "_column")(p, applyFilter, setFilterHint),
+  }),
+
+  viz_grouped_bar: ({ spec, applyFilter, setFilterHint }) => ({
     click: (params) => {
-      const p = params as { name: string };
-      const col = spec._column as string | undefined;
+      const p = params as { name?: string };
+      const col = spec._x as string | undefined;
       if (!col || !p.name) return;
       setFilterHint(`Filtering ${col} = "${p.name}"`);
       applyFilter([{ op_id: "filter_in_values", params: { column: col, values: [p.name] } }]);
     },
-    mouseover: () => {},
-    mouseout: () => {},
+  }),
+
+  viz_step_line: ({ spec, applyFilter, setFilterHint }) => ({
+    click: (p) => _catClickHandler(spec, "_x")(p, applyFilter, setFilterHint),
+  }),
+
+  viz_line: ({ spec, applyFilter, setFilterHint }) => ({
+    click: (p) => _catClickHandler(spec, "_x")(p, applyFilter, setFilterHint),
+  }),
+
+  viz_boxplot: ({ spec, applyFilter, setFilterHint }) => ({
+    click: (params) => {
+      const p = params as { name?: string };
+      const col = (spec._by as string | undefined) ?? (spec._column as string | undefined);
+      if (!col || !p.name) return;
+      setFilterHint(`Filtering ${col} = "${p.name}"`);
+      applyFilter([{ op_id: "filter_in_values", params: { column: col, values: [p.name] } }]);
+    },
   }),
 
   viz_scatter: ({ spec, applyFilter, setFilterHint }) => ({
@@ -116,7 +183,7 @@ const EVENT_HANDLERS: Record<string, HandlerFactory> = {
       if (pts.length === 0) return;
 
       const xMin = Math.min(...pts.map((pt) => pt[0]));
-      const xMax = Math.max(...pts.map((pt) => pt[1]));
+      const xMax = Math.max(...pts.map((pt) => pt[0]));
       const yMin = Math.min(...pts.map((pt) => pt[1]));
       const yMax = Math.max(...pts.map((pt) => pt[1]));
 

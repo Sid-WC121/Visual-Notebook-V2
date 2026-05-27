@@ -50,7 +50,12 @@ export function useDeleteSecondary() {
 export function useJoinCompatibility(req: JoinCompatRequest | null) {
   return useQuery({
     queryKey: req
-      ? K.joinCompat(req.secondary_dataset, req.left_on, req.right_on, req.primary_state_id ?? undefined)
+      ? K.joinCompat(
+          req.secondary_dataset,
+          req.left_on,
+          req.right_on,
+          req.primary_state_id ?? undefined,
+        )
       : ["join-compat", "disabled"],
     queryFn: () => checkJoinCompatibility(req as JoinCompatRequest),
     enabled: !!req && !!req.secondary_dataset && !!req.left_on && !!req.right_on,

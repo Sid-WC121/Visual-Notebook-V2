@@ -1,4 +1,4 @@
-import { FILTER_HINTS } from "@/constants/charts";
+import { useVizCatalog } from "@/hooks/api/useVizCatalog";
 import ReactECharts from "echarts-for-react";
 import { useRef } from "react";
 import type { MapPayload } from "@/types/execution";
@@ -99,7 +99,8 @@ export function ChartCellView({ cell }: ChartCellViewProps) {
 }
 
 function FilterInstruction({ opId }: { opId: string }) {
-  const hint = FILTER_HINTS[opId];
+  const { data: catalog } = useVizCatalog();
+  const hint = catalog?.charts.find((c) => c.id === opId)?.filter_hint;
   if (!hint) return null;
   return <span className="text-[11px] text-textmute">{hint}</span>;
 }

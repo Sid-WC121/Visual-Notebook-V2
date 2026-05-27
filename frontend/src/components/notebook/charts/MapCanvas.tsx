@@ -95,13 +95,7 @@ interface BBox {
  * we disable map dragging (so the user's drag draws the rectangle instead
  * of panning the map). On `disabled` we revert and clear the box.
  */
-function AreaPicker({
-  enabled,
-  onBox,
-}: {
-  enabled: boolean;
-  onBox: (bbox: BBox | null) => void;
-}) {
+function AreaPicker({ enabled, onBox }: { enabled: boolean; onBox: (bbox: BBox | null) => void }) {
   const [start, setStart] = useState<{ lat: number; lng: number } | null>(null);
   const [current, setCurrent] = useState<{ lat: number; lng: number } | null>(null);
 
@@ -152,10 +146,7 @@ function AreaPicker({
     [Math.max(start.lat, current.lat), Math.max(start.lng, current.lng)],
   ];
   return (
-    <Rectangle
-      bounds={bounds}
-      pathOptions={{ color: "#4f46e5", weight: 2, fillOpacity: 0.1 }}
-    />
+    <Rectangle bounds={bounds} pathOptions={{ color: "#4f46e5", weight: 2, fillOpacity: 0.1 }} />
   );
 }
 
@@ -274,8 +265,8 @@ export function MapCanvas({ payload, chartId }: MapCanvasProps) {
               picking
                 ? "Cancel selection"
                 : isCascading
-                ? "Filtering…"
-                : "Drag on the map to filter to an area"
+                  ? "Filtering…"
+                  : "Drag on the map to filter to an area"
             }
           >
             <button

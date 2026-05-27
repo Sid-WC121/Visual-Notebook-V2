@@ -66,3 +66,21 @@ def _short_date(v) -> str:
     if isinstance(v, (date, time)):
         return v.isoformat()
     return str(v)
+
+
+METADATA = {
+    "id": "viz_timeline",
+    "label": "Timeline",
+    "description": "Shows how a numeric value changes over time as a line.",
+    "category": "temporal",
+    "tags": ["timeline", "line", "time-series", "date", "trend"],
+    "icon": "line-chart",
+    "slots": [
+        {"name": "x", "label": "X (date/time)", "accepts": "temporal"},
+        {"name": "y", "label": "Y (numeric)", "accepts": "numeric"},
+    ],
+    "supports_filter": True,
+    "filter_hint": "Use the slider to select a range.",
+}
+
+apply = timeline

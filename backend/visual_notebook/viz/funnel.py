@@ -80,3 +80,21 @@ def funnel(df: pl.DataFrame, params: dict) -> dict:
         }],
         "_column": col,
     }
+
+
+METADATA = {
+    "id": "viz_funnel",
+    "label": "Funnel Chart",
+    "description": "Shows progressive reduction or step-by-stage values across categories.",
+    "category": "flow",
+    "tags": ["funnel", "conversion", "stages", "progressive", "categories"],
+    "icon": "filter",
+    "slots": [
+        {"name": "column", "label": "Categorical column", "accepts": "categorical"},
+    ],
+    "extras": [
+        {"name": "n", "label": "Top N", "type": "number", "default": 5, "min": 2, "max": 20},
+    ],
+}
+
+apply = funnel

@@ -28,7 +28,8 @@ function isBlank(value: unknown) {
 }
 
 function isFilterRangeValid(values: Record<string, unknown>) {
-  if (isBlank(values.column) || isBlank(values.operator) || isBlank(values.compare_to)) return false;
+  if (isBlank(values.column) || isBlank(values.operator) || isBlank(values.compare_to))
+    return false;
   if (values.compare_to === "column") {
     return values.operator !== "between" && !isBlank(values.right_column);
   }
@@ -50,7 +51,7 @@ function isGroupByValid(values: Record<string, unknown>) {
         !!a &&
         typeof a === "object" &&
         !isBlank((a as { agg?: string }).agg) &&
-        (((a as { agg?: string }).agg === "count") || !isBlank((a as { column?: string }).column)),
+        ((a as { agg?: string }).agg === "count" || !isBlank((a as { column?: string }).column)),
     );
   }
   // Legacy single-agg path
@@ -70,9 +71,7 @@ function isConditionalValueValid(values: Record<string, unknown>) {
   ) {
     return false;
   }
-  return values.compare_to === "column"
-    ? !isBlank(values.right_column)
-    : !isBlank(values.if_value);
+  return values.compare_to === "column" ? !isBlank(values.right_column) : !isBlank(values.if_value);
 }
 
 export function useOpForm(op: OperationDef, stateId: string) {
@@ -133,11 +132,13 @@ export function useOpForm(op: OperationDef, stateId: string) {
 
   useEffect(() => {
     if (op.id !== "filter_range") return;
-    setValues((prev) => {
-      if (prev.compare_to === "column" && prev.operator === "between") {
-        return { ...prev, operator: "=" };
-      }
-      return prev;
+    queueMicrotask(() => {
+      setValues((prev) => {
+        if (prev.compare_to === "column" && prev.operator === "between") {
+          return { ...prev, operator: "=" };
+        }
+        return prev;
+      });
     });
   }, [op.id, values.compare_to, values.operator]);
 
@@ -153,16 +154,17 @@ export function useOpForm(op: OperationDef, stateId: string) {
     if (p.kind === "condition_groups") {
       if (!Array.isArray(val) || val.length === 0) return false;
       // At least one group must have at least one fully-filled condition.
-      return val.some((g) =>
-        Array.isArray(g) &&
-        g.some(
-          (c) =>
-            !!c &&
-            typeof c === "object" &&
-            !isBlank((c as Condition).column) &&
-            !isBlank((c as Condition).operator) &&
-            !isBlank((c as Condition).value),
-        ),
+      return val.some(
+        (g) =>
+          Array.isArray(g) &&
+          g.some(
+            (c) =>
+              !!c &&
+              typeof c === "object" &&
+              !isBlank((c as Condition).column) &&
+              !isBlank((c as Condition).operator) &&
+              !isBlank((c as Condition).value),
+          ),
       );
     }
     if (p.kind.startsWith("column")) {

@@ -3,6 +3,7 @@ import type { ExecuteResponse } from "@/types/execution";
 import type { ColumnStats, PreviewResponse } from "@/types/data";
 import type { HistoryResponse } from "@/types/history";
 import type { OperationsCatalog } from "@/types/operations";
+import type { VizCatalog } from "@/types/charts";
 import type { SchemaResponse } from "@/types/schema";
 import type { SessionInfo, UploadResponse } from "@/types/session";
 import type { CellData } from "@/types/notebook";
@@ -77,6 +78,11 @@ export async function fetchHistory(): Promise<HistoryResponse> {
 
 export async function fetchOperations(): Promise<OperationsCatalog> {
   const { data } = await http.get<OperationsCatalog>("/operations");
+  return data;
+}
+
+export async function fetchVizCatalog(): Promise<VizCatalog> {
+  const { data } = await http.get<VizCatalog>("/viz-catalog");
   return data;
 }
 
@@ -191,9 +197,7 @@ export async function deleteSecondaryDataset(name: string): Promise<void> {
   await http.delete("/secondary", { params: { name } });
 }
 
-export async function checkJoinCompatibility(
-  req: JoinCompatRequest,
-): Promise<JoinCompatResponse> {
+export async function checkJoinCompatibility(req: JoinCompatRequest): Promise<JoinCompatResponse> {
   const { data } = await http.post<JoinCompatResponse>("/join/compatibility", req);
   return data;
 }

@@ -12,7 +12,7 @@ import { LineageTrail } from "@/components/ui/LineageTrail";
 import { SimpleTooltip } from "@/components/ui/Tooltip";
 import { Label } from "@/components/ui/Label";
 import { NodeActions } from "@/components/whiteboard/nodes/NodeActions";
-import { FILTER_HINTS } from "@/constants/charts";
+import { useVizCatalog } from "@/hooks/api/useVizCatalog";
 import { buildInteractiveSpec } from "@/utils/charts";
 import type { ChartCellData } from "@/types/notebook";
 import type { MapPayload } from "@/types/execution";
@@ -49,22 +49,36 @@ export const ChartNode = memo(function ChartNode({ data }: NodeProps) {
     const a = document.createElement("a");
     a.href = url;
     const namePart = cell.lineage[cell.lineage.length - 1] || "chart";
-    const cleanName = namePart.replace(/[^a-zA-Z0-9\s_-]/g, "").replace(/[\s_-]+/g, "_").trim();
+    const cleanName = namePart
+      .replace(/[^a-zA-Z0-9\s_-]/g, "")
+      .replace(/[\s_-]+/g, "_")
+      .trim();
     a.download = `${cleanName || "chart"}.png`;
     a.click();
   };
 
-  const filterInstruction = FILTER_HINTS[cell.opId];
+  const { data: catalog } = useVizCatalog();
+  const filterInstruction = catalog?.charts.find((c) => c.id === cell.opId)?.filter_hint;
 
   return (
     <div className="w-[920px]">
-      <Handle type="target" position={Position.Top} id="top" className="!bg-slate-400 !w-2.5 !h-2.5" />
+      <Handle
+        type="target"
+        position={Position.Top}
+        id="top"
+        className="!bg-slate-400 !w-2.5 !h-2.5"
+      />
 
       <div className="flex flex-col">
         <div className="bg-panel border border-border rounded-lg shadow-card overflow-hidden">
           <header className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-panel2 border-b border-border h-13">
             <div className="flex items-center gap-2 min-w-0 flex-1">
-              <Label variant="accent" size="sm" tracking="wider" className="shrink-0 flex items-center gap-1.5">
+              <Label
+                variant="accent"
+                size="sm"
+                tracking="wider"
+                className="shrink-0 flex items-center gap-1.5"
+              >
                 <BarChart3 size={14} /> Chart
               </Label>
               <div className="w-px h-3 bg-border shrink-0" />
@@ -72,7 +86,9 @@ export const ChartNode = memo(function ChartNode({ data }: NodeProps) {
             </div>
             <div className="flex items-center gap-2 ml-auto shrink-0">
               {filtering && (
-                <span className="text-[11px] text-textmute animate-pulse whitespace-nowrap">Filtering…</span>
+                <span className="text-[11px] text-textmute animate-pulse whitespace-nowrap">
+                  Filtering…
+                </span>
               )}
               {filterHint && !filtering && (
                 <span className="text-[11px] text-textdim whitespace-nowrap">{filterHint}</span>
@@ -104,10 +120,7 @@ export const ChartNode = memo(function ChartNode({ data }: NodeProps) {
               </div>
             )}
             {cell.opId === "viz_map" ? (
-              <MapCanvas
-                payload={cell.spec as unknown as MapPayload}
-                chartId={cell.id}
-              />
+              <MapCanvas payload={cell.spec as unknown as MapPayload} chartId={cell.id} />
             ) : (
               <EChartsWrapper spec={spec} onEvents={onEvents} echartsRef={echartsRef} />
             )}
@@ -132,9 +145,24 @@ export const ChartNode = memo(function ChartNode({ data }: NodeProps) {
         </div>
       </div>
 
-      <Handle type="source" position={Position.Bottom} id="bottom" className="!bg-slate-400 !w-2.5 !h-2.5" />
-      <Handle type="source" position={Position.Left} id="left" className="!bg-slate-400 !w-2.5 !h-2.5" />
-      <Handle type="source" position={Position.Right} id="right" className="!bg-slate-400 !w-2.5 !h-2.5" />
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        id="bottom"
+        className="!bg-slate-400 !w-2.5 !h-2.5"
+      />
+      <Handle
+        type="source"
+        position={Position.Left}
+        id="left"
+        className="!bg-slate-400 !w-2.5 !h-2.5"
+      />
+      <Handle
+        type="source"
+        position={Position.Right}
+        id="right"
+        className="!bg-slate-400 !w-2.5 !h-2.5"
+      />
     </div>
   );
 });

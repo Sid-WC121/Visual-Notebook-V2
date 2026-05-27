@@ -65,3 +65,19 @@ def treemap(df: pl.DataFrame, params: dict) -> dict:
         "_column": col,
         "_value": val_col,
     }
+
+
+METADATA = {
+    "id": "viz_treemap",
+    "label": "Treemap",
+    "description": "Visualizes hierarchical data or distribution via nested rectangles.",
+    "category": "hierarchy",
+    "tags": ["treemap", "hierarchy", "nested", "rectangles", "proportion"],
+    "icon": "layout",
+    "slots": [
+        {"name": "column", "label": "Category", "accepts": "categorical"},
+        {"name": "value", "label": "Value", "accepts": "numeric", "optional": True},
+    ],
+}
+
+apply = treemap

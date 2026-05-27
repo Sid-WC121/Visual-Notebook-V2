@@ -115,3 +115,19 @@ def boxplot(df: pl.DataFrame, params: dict) -> dict:
         "_column": col,
         "_by": group_by,
     }
+
+
+METADATA = {
+    "id": "viz_boxplot",
+    "label": "Box Plot",
+    "description": "Visualizes summary statistics (min, quartiles, median, max) of a numeric column.",
+    "category": "distribution",
+    "tags": ["boxplot", "statistics", "quartiles", "median", "outliers"],
+    "icon": "box",
+    "slots": [
+        {"name": "column", "label": "Numeric column", "accepts": "numeric"},
+        {"name": "by", "label": "Group by", "accepts": "categorical", "optional": True},
+    ],
+}
+
+apply = boxplot

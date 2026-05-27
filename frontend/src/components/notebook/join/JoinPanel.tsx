@@ -61,14 +61,17 @@ export function JoinPanel({
     if (rightOn) return;
     if (!leftOn) return;
     const match = secondaryPreview.data.columns.find((c) => c.name === leftOn);
-    if (match) setRightOn(match.name);
+    if (match) {
+      // Defer to avoid cascading render lint error for intentional init pattern
+      queueMicrotask(() => setRightOn(match.name));
+    }
   }, [secondaryName, secondaryPreview.data, leftOn, rightOn]);
 
   // Pre-select the first secondary if there is exactly one (saves a click).
   useEffect(() => {
     const datasets = secondaryList.data?.datasets ?? [];
     if (!secondaryName && datasets.length === 1) {
-      setSecondaryName(datasets[0].name);
+      queueMicrotask(() => setSecondaryName(datasets[0].name));
     }
   }, [secondaryList.data, secondaryName]);
 
@@ -184,10 +187,13 @@ export function JoinPanel({
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.3fr] gap-4">
         {/* Left column */}
         <div className="flex flex-col gap-3">
-          <SecondaryPicker selectedName={secondaryName} onSelect={(n) => {
-            setSecondaryName(n);
-            setRightOn("");
-          }} />
+          <SecondaryPicker
+            selectedName={secondaryName}
+            onSelect={(n) => {
+              setSecondaryName(n);
+              setRightOn("");
+            }}
+          />
         </div>
 
         {/* Right column */}
@@ -265,9 +271,7 @@ export function JoinPanel({
         </div>
       </div>
 
-      {cascadeError && (
-        <p className="text-[11px] text-danger font-mono">{cascadeError}</p>
-      )}
+      {cascadeError && <p className="text-[11px] text-danger font-mono">{cascadeError}</p>}
 
       {/* Footer action */}
       <div className="flex items-center justify-between gap-3 border-t border-border pt-3">

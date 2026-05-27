@@ -55,3 +55,21 @@ def scatter(df: pl.DataFrame, params: dict) -> dict:
         "_x": x_col,
         "_y": y_col,
     }
+
+
+METADATA = {
+    "id": "viz_scatter",
+    "label": "Scatter",
+    "description": "Plots points to identify correlation between two numeric columns.",
+    "category": "relationship",
+    "tags": ["scatter", "correlation", "numeric", "points", "x-y"],
+    "icon": "scatter-chart",
+    "slots": [
+        {"name": "x", "label": "X (numeric)", "accepts": "numeric"},
+        {"name": "y", "label": "Y (numeric)", "accepts": "numeric"},
+    ],
+    "supports_filter": True,
+    "filter_hint": "Use the rectangle or lasso tool (top right toolbox) to select points and filter.",
+}
+
+apply = scatter

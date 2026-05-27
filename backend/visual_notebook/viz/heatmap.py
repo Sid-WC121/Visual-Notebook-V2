@@ -257,3 +257,26 @@ def _fmt_temporal(v: Any) -> str:
         s = v.isoformat()
         return s.split("T")[0] if "T" in s else s[:10]
     return str(v)
+
+
+METADATA = {
+    "id": "viz_heatmap",
+    "label": "Heatmap",
+    "description": "Aggregates two columns into a coloured matrix of counts or values.",
+    "category": "relationship",
+    "tags": ["heatmap", "matrix", "correlation", "density", "grid"],
+    "icon": "grid-3x3",
+    "slots": [
+        {"name": "x", "label": "X", "accepts": "any"},
+        {"name": "y", "label": "Y", "accepts": "any"},
+        {"name": "value", "label": "Value (optional)", "accepts": "numeric", "optional": True},
+    ],
+    "extras": [
+        {"name": "agg", "label": "Aggregation", "type": "select", "default": "count", "options": ["count", "mean", "sum", "min", "max"]},
+        {"name": "bins", "label": "Bins (numeric / temporal axes)", "type": "number", "default": 10, "min": 2, "max": 50},
+    ],
+    "supports_filter": True,
+    "filter_hint": "Click on a cell to filter by that combination of values.",
+}
+
+apply = heatmap

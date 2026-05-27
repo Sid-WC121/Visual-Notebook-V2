@@ -45,3 +45,19 @@ def _auto(columns: list[str], candidates: tuple[str, ...]) -> str | None:
         if c in lower:
             return lower[c]
     return None
+
+
+METADATA = {
+    "id": "viz_map",
+    "label": "Map",
+    "description": "Plots latitude / longitude points on an interactive base map.",
+    "category": "spatial",
+    "tags": ["map", "geographic", "lat-lon", "scatter", "location"],
+    "icon": "map",
+    "slots": [
+        {"name": "lat", "label": "Latitude", "accepts": "numeric"},
+        {"name": "lon", "label": "Longitude", "accepts": "numeric"},
+    ],
+}
+
+apply = map_payload

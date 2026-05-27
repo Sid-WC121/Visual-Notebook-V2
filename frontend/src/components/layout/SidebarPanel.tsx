@@ -65,12 +65,7 @@ export function SidebarPanel() {
     [collapsed, setPosition],
   );
 
-  const onMouseUp = useCallback(() => {
-    dragStateRef.current = null;
-    setIsDragging(false);
-    window.removeEventListener("mousemove", onMouseMove);
-    window.removeEventListener("mouseup", onMouseUp);
-  }, [onMouseMove]);
+  const mouseUpHandlerRef = useRef<(() => void) | null>(null);
 
   const onDragHandleMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -83,18 +78,27 @@ export function SidebarPanel() {
       };
       setIsDragging(true);
       window.addEventListener("mousemove", onMouseMove);
+      const onMouseUp = () => {
+        dragStateRef.current = null;
+        setIsDragging(false);
+        window.removeEventListener("mousemove", onMouseMove);
+        window.removeEventListener("mouseup", onMouseUp);
+      };
+      mouseUpHandlerRef.current = onMouseUp;
       window.addEventListener("mouseup", onMouseUp);
     },
-    [position.x, position.y, onMouseMove, onMouseUp],
+    [position.x, position.y, onMouseMove],
   );
 
   // Cleanup if unmounted mid-drag
   useEffect(() => {
     return () => {
       window.removeEventListener("mousemove", onMouseMove);
-      window.removeEventListener("mouseup", onMouseUp);
+      if (mouseUpHandlerRef.current) {
+        window.removeEventListener("mouseup", mouseUpHandlerRef.current);
+      }
     };
-  }, [onMouseMove, onMouseUp]);
+  }, [onMouseMove]);
 
   if (!open || !cellId || !stateId || !mode) return null;
 
@@ -126,7 +130,12 @@ export function SidebarPanel() {
         >
           <GripVertical size={13} />
         </button>
-        <Label variant="accent" size="sm" tracking="wider" className="flex items-center gap-1.5 min-w-0 flex-1 truncate">
+        <Label
+          variant="accent"
+          size="sm"
+          tracking="wider"
+          className="flex items-center gap-1.5 min-w-0 flex-1 truncate"
+        >
           {modeLabel}
         </Label>
         <button
@@ -199,7 +208,7 @@ export function SidebarPanel() {
           <ManipulationPanel stateId={stateId} cellId={cellId} onClose={close} />
         )}
         {mode === "visualization" && (
-          <VisualizationPanel cellId={cellId} stateId={stateId} onClose={close} />
+          <VisualizationPanel key={cellId} cellId={cellId} stateId={stateId} onClose={close} />
         )}
       </div>
     </div>

@@ -60,3 +60,19 @@ def area(df: pl.DataFrame, params: dict) -> dict:
         "_x": x_col,
         "_y": y_col,
     }
+
+
+METADATA = {
+    "id": "viz_area",
+    "label": "Area Chart",
+    "description": "Shows volume over time using a filled area under a curve.",
+    "category": "temporal",
+    "tags": ["area", "filled", "time-series", "volume", "trend"],
+    "icon": "area-chart",
+    "slots": [
+        {"name": "x", "label": "X (date/time)", "accepts": "temporal"},
+        {"name": "y", "label": "Y (numeric)", "accepts": "numeric"},
+    ],
+}
+
+apply = area

@@ -17,18 +17,13 @@ from typing import Any, Callable
 
 import polars as pl
 
-from visual_notebook.viz.area import area
-from visual_notebook.viz.bar_stacked import bar_stacked
-from visual_notebook.viz.bar_topn import bar_topn
-from visual_notebook.viz.box import boxplot
-from visual_notebook.viz.funnel import funnel
-from visual_notebook.viz.heatmap import heatmap
-from visual_notebook.viz.histogram import histogram
-from visual_notebook.viz.map import map_payload
-from visual_notebook.viz.pie import pie
-from visual_notebook.viz.scatter import scatter
-from visual_notebook.viz.timeline import timeline
-from visual_notebook.viz.treemap import treemap
+from visual_notebook.viz.catalog import (
+    discover as _discover_viz,
+    list_ids as _viz_ids,
+    get_metadata as _viz_meta,
+    get_apply as _viz_apply,
+    make_param_specs,
+)
 
 
 @dataclass(frozen=True)
@@ -316,6 +311,102 @@ def _derive_conditional_value(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
         .otherwise(pl.lit(else_value))
         .alias(out)
     )
+
+
+# ── time-series & advanced analytics ──────────────────────────────────
+
+def _lag_lead(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    col = p["column"]
+    out = p["new_name"]
+    n = int(p.get("n", 1))
+    direction = p.get("direction", "lag")
+    by = p.get("by") or ""
+    expr = pl.col(col).shift(n) if direction == "lag" else pl.col(col).shift(-n)
+    if by:
+        schema = lf.collect_schema()
+        _require_column(schema, by)
+        expr = expr.over(by)
+    return lf.with_columns(expr.alias(out))
+
+
+def _cumulative(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    col = p["column"]
+    out = p["new_name"]
+    agg = (p.get("agg") or "sum").strip().lower()
+    c = pl.col(col)
+    if agg == "sum":
+        expr = c.cum_sum()
+    elif agg == "mean":
+        expr = c.cum_sum() / pl.int_range(1, pl.count() + 1)
+    elif agg == "min":
+        expr = c.cum_min()
+    elif agg == "max":
+        expr = c.cum_max()
+    else:
+        raise ValueError(f"Unknown cumulative function: {agg!r}")
+    by = p.get("by") or ""
+    if by:
+        schema = lf.collect_schema()
+        _require_column(schema, by)
+        expr = expr.over(by)
+    return lf.with_columns(expr.alias(out))
+
+
+def _pct_change(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    col = p["column"]
+    out = p["new_name"]
+    n = int(p.get("n", 1))
+    by = p.get("by") or ""
+    expr = (pl.col(col) / pl.col(col).shift(n) - 1) * 100
+    if by:
+        schema = lf.collect_schema()
+        _require_column(schema, by)
+        expr = expr.over(by)
+    return lf.with_columns(expr.alias(out))
+
+
+def _normalize(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    col = p["column"]
+    out = p["new_name"]
+    method = (p.get("method") or "min_max").strip().lower()
+    by = p.get("by") or ""
+    c = pl.col(col)
+    if method == "min_max":
+        expr = (c - c.min()) / (c.max() - c.min()).replace({0: None})
+    elif method == "z_score":
+        expr = (c - c.mean()) / c.std().replace({0: None})
+    else:
+        raise ValueError(f"Unknown normalize method: {method!r}")
+    if by:
+        schema = lf.collect_schema()
+        _require_column(schema, by)
+        expr = expr.over(by)
+    return lf.with_columns(expr.alias(out))
+
+
+def _quantile_bin(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    col = p["column"]
+    out = p["new_name"]
+    q = int(p.get("quantiles", 4))
+    labels = p.get("labels") or ""
+    c = pl.col(col)
+    qcuts = [i / q for i in range(1, q)]
+    breaks = c.quantile(qcuts, interpolation="nearest")
+    expr = c.qcut(qcuts, labels=labels.split(",") if labels else None, break_point_label="bp")
+    return lf.with_columns(expr.alias(out))
+
+
+def _str_regex_extract(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    col = p["column"]
+    out = p["new_name"]
+    pattern = p["pattern"]
+    group_idx = int(p.get("group", 0))
+    return lf.with_columns(pl.col(col).str.extract(pattern, group_idx).alias(out))
+
+
+def _explode(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
+    cols = p.get("columns") or []
+    return lf.explode(cols)
 
 
 _DTYPE_MAP: dict[str, pl.DataType] = {
@@ -1113,6 +1204,27 @@ def _stringify(v: Any) -> str:
     return str(v)
 
 
+def _build_viz_operations() -> list[Operation]:
+    """Dynamically build Operation objects from discovered viz modules."""
+    _discover_viz()
+    ops: list[Operation] = []
+    for viz_id in _viz_ids():
+        meta = _viz_meta(viz_id)
+        apply_fn = _viz_apply(viz_id)
+        params = [ParamSpec(**p) for p in make_param_specs(meta)]
+        ops.append(
+            Operation(
+                id=meta.id,
+                label=meta.label,
+                menu="Visualize",
+                kind="viz",
+                params=params,
+                apply=apply_fn,
+            )
+        )
+    return ops
+
+
 OPERATIONS: list[Operation] = [
     Operation("sort_by", "Sort by column", "Data", "data", [
         ParamSpec("column", "column", "Column"),
@@ -1387,59 +1499,55 @@ Operation("pivot_wider", "Pivot (long → wide)", "Reshape", "data", [
         ParamSpec("else_value", "text", "Otherwise value"),
     ], _derive_conditional_value),
 
-    Operation("viz_histogram", "Histogram", "Visualize", "viz", [
-        ParamSpec("column", "column_numeric", "Column"),
-        ParamSpec("bins", "int", "Bins", default=30),
-    ], histogram),
-    Operation("viz_scatter", "Scatter", "Visualize", "viz", [
-        ParamSpec("x", "column_numeric", "X"),
-        ParamSpec("y", "column_numeric", "Y"),
-    ], scatter),
-    Operation("viz_timeline", "Timeline (line)", "Visualize", "viz", [
-        ParamSpec("x", "column_temporal", "X (time)"),
-        ParamSpec("y", "column_numeric", "Y"),
-    ], timeline),
-    Operation("viz_area", "Area Chart", "Visualize", "viz", [
-        ParamSpec("x", "column_temporal", "X (time)"),
-        ParamSpec("y", "column_numeric", "Y"),
-    ], area),
-    Operation("viz_pie", "Pie Chart", "Visualize", "viz", [
-        ParamSpec("column", "column_categorical", "Column"),
-        ParamSpec("n", "int", "Top N", default=5),
-    ], pie),
-    Operation("viz_funnel", "Funnel Chart", "Visualize", "viz", [
-        ParamSpec("column", "column_categorical", "Column"),
-        ParamSpec("n", "int", "Top N", default=5),
-    ], funnel),
-    Operation("viz_treemap", "Treemap", "Visualize", "viz", [
-        ParamSpec("column", "column_categorical", "Category"),
-        ParamSpec("value", "column_numeric", "Value"),
-    ], treemap),
-    Operation("viz_bar_stacked", "Stacked Bar", "Visualize", "viz", [
-        ParamSpec("x", "column", "X Axis"),
-        ParamSpec("by", "column_categorical", "Stack By"),
-        ParamSpec("y", "column_numeric", "Y Value"),
-    ], bar_stacked),
-    Operation("viz_boxplot", "Box Plot", "Visualize", "viz", [
-        ParamSpec("column", "column_numeric", "Column"),
-        ParamSpec("by", "column_categorical", "Group by"),
-    ], boxplot),
-    Operation("viz_bar_topn", "Bar (top N)", "Visualize", "viz", [
-        ParamSpec("column", "column_categorical", "Column"),
-        ParamSpec("n", "int", "N", default=10),
-    ], bar_topn),
-    Operation("viz_heatmap", "Heatmap", "Visualize", "viz", [
-        ParamSpec("x", "column", "X (any)"),
-        ParamSpec("y", "column", "Y (any)"),
-        ParamSpec("value", "column_numeric_optional", "Value (optional)"),
-        ParamSpec("agg", "enum", "Aggregation",
-                  options=["count", "mean", "sum", "min", "max"], default="count"),
-        ParamSpec("bins", "int", "Bins (numeric / temporal axes)", default=10),
-    ], heatmap),
-    Operation("viz_map", "Map (lat / lon)", "Visualize", "viz", [
-        ParamSpec("lat", "column_numeric", "Latitude"),
-        ParamSpec("lon", "column_numeric", "Longitude"),
-    ], map_payload),
+    Operation("lag_lead", "Shift rows (lag / lead)", "Window", "data", [
+        ParamSpec("column", "column", "Column"),
+        ParamSpec("direction", "enum", "Direction",
+                  options=["lag", "lead"], default="lag"),
+        ParamSpec("n", "int", "Steps", default=1),
+        ParamSpec("by", "column_optional", "Partition by (optional)"),
+        ParamSpec("new_name", "text", "New field name"),
+    ], _lag_lead),
+    Operation("cumulative", "Cumulative total", "Window", "data", [
+        ParamSpec("column", "column", "Column"),
+        ParamSpec("agg", "enum", "Function",
+                  options=["sum", "mean", "min", "max"], default="sum"),
+        ParamSpec("by", "column_optional", "Partition by (optional)"),
+        ParamSpec("new_name", "text", "New field name"),
+    ], _cumulative),
+    Operation("pct_change", "% change", "Window", "data", [
+        ParamSpec("column", "column", "Column"),
+        ParamSpec("n", "int", "Periods", default=1),
+        ParamSpec("by", "column_optional", "Partition by (optional)"),
+        ParamSpec("new_name", "text", "New field name"),
+    ], _pct_change),
+    Operation("normalize", "Normalize values", "Window", "data", [
+        ParamSpec("column", "column", "Column"),
+        ParamSpec("method", "enum", "Method",
+                  options=["min_max", "z_score"], default="min_max"),
+        ParamSpec("by", "column_optional", "Partition by (optional)"),
+        ParamSpec("new_name", "text", "New field name"),
+    ], _normalize),
+    Operation("quantile_bin", "Quantile bins", "Data", "data", [
+        ParamSpec("column", "column", "Column"),
+        ParamSpec("quantiles", "int", "Quantiles", default=4),
+        ParamSpec("labels", "text_optional", "Labels (comma-separated, optional)"),
+        ParamSpec("new_name", "text", "New field name"),
+    ], _quantile_bin),
+    Operation("str_regex_extract", "Regex extract", "Text", "data", [
+        ParamSpec("column", "column", "Column"),
+        ParamSpec("pattern", "text", "Pattern (regex)"),
+        ParamSpec("group", "int", "Capture group", default=0),
+        ParamSpec("new_name", "text", "New field name"),
+    ], _str_regex_extract),
+    Operation("explode", "Explode list column", "Data", "data", [
+        ParamSpec("columns", "columns_multi", "List column(s)"),
+    ], _explode),
+
+    # ── viz ops are auto-discovered from visual_notebook.viz/ ──────────
+    # The catalog scans each module for METADATA + apply and builds
+    # Operation entries dynamically. Adding a new chart only requires
+    # dropping a new .py file in viz/ — no edits here needed.
+    *_build_viz_operations(),
 
     Operation("view_schema", "Show schema", "View", "view", [], _view_schema),
     Operation("view_row_count", "Show row count", "View", "view", [], _view_row_count),
@@ -1602,6 +1710,22 @@ def format_description(op: Operation, params: dict) -> str:
         return f"Label values in {params['column']}"
     if op.id == "derive_conditional_value":
         return f"Create {params['new_name']} from condition"
+    if op.id == "lag_lead":
+        return f"{params.get('direction','lag')}({params['column']}, {params.get('n',1)}) → {params['new_name']}"
+    if op.id == "cumulative":
+        return f"Cum{params.get('agg','sum')}({params['column']}) → {params['new_name']}"
+    if op.id == "pct_change":
+        return f"Δ%({params['column']}) → {params['new_name']}"
+    if op.id == "normalize":
+        return f"Normalize {params['column']} ({params.get('method','min_max')}) → {params['new_name']}"
+    if op.id == "quantile_bin":
+        return f"Qcut {params['column']} ({params.get('quantiles',4)} quantiles) → {params['new_name']}"
+    if op.id == "str_regex_extract":
+        return f"Extract({params['column']}, /{params.get('pattern','?')}/) → {params['new_name']}"
+    if op.id == "explode":
+        cols = params.get("columns") or []
+        cols_txt = ", ".join(cols[:3]) + (" …" if len(cols) > 3 else "")
+        return f"Explode {{{cols_txt}}}"
     if op.id == "join_inner":
         return f"Inner join {params.get('secondary_dataset','?')} on {params.get('left_on','?')} = {params.get('right_on','?')}"
     if op.id == "join_left":

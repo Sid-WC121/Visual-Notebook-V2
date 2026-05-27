@@ -32,31 +32,24 @@ export function ConditionGroupsBuilder(props: ConditionGroupsBuilderProps) {
 
   const updateGroup = (gi: number, ci: number, patch: Partial<Condition>) =>
     onChange(
-      groups.map((g, j) =>
-        j !== gi ? g : g.map((c, k) => (k === ci ? { ...c, ...patch } : c)),
-      ),
+      groups.map((g, j) => (j !== gi ? g : g.map((c, k) => (k === ci ? { ...c, ...patch } : c)))),
     );
 
   const addCondition = (gi: number) =>
     onChange(
-      groups.map((g, j) =>
-        j !== gi ? g : [...g, { column: "", operator: "=", value: "" }],
-      ),
+      groups.map((g, j) => (j !== gi ? g : [...g, { column: "", operator: "=", value: "" }])),
     );
   const removeCondition = (gi: number, ci: number) =>
     onChange(groups.map((g, j) => (j !== gi ? g : g.filter((_, k) => k !== ci))));
 
-  const addGroup = () =>
-    onChange([...groups, [{ column: "", operator: "=", value: "" }]]);
+  const addGroup = () => onChange([...groups, [{ column: "", operator: "=", value: "" }]]);
   const removeGroup = (gi: number) => onChange(groups.filter((_, j) => j !== gi));
 
   return (
     <div className="flex flex-col gap-1.5">
       {label && <Label size="sm">{label}</Label>}
       <div className="flex flex-col gap-1.5">
-        {groups.length === 0 && (
-          <p className="text-[11px] text-textmute italic">No groups yet.</p>
-        )}
+        {groups.length === 0 && <p className="text-[11px] text-textmute italic">No groups yet.</p>}
         {groups.map((conds, gi) => (
           <div key={gi}>
             {gi > 0 && (

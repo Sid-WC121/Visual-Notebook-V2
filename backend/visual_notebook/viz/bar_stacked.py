@@ -101,3 +101,20 @@ def bar_stacked(df: pl.DataFrame, params: dict) -> dict:
         "_by": by_col,
         "_y": y_col,
     }
+
+
+METADATA = {
+    "id": "viz_bar_stacked",
+    "label": "Stacked Bar",
+    "description": "Compares proportions of groups across variables using stacked segments.",
+    "category": "comparison",
+    "tags": ["stacked", "bar", "proportion", "groups", "comparison"],
+    "icon": "bar-chart-4",
+    "slots": [
+        {"name": "x", "label": "X Axis", "accepts": "any"},
+        {"name": "by", "label": "Stack By", "accepts": "categorical"},
+        {"name": "y", "label": "Y Value", "accepts": "numeric", "optional": True},
+    ],
+}
+
+apply = bar_stacked

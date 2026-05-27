@@ -95,3 +95,23 @@ def bar_topn(df: pl.DataFrame, params: dict) -> dict:
 # Re-exported for tests / ad-hoc callers — silence the "imported but
 # unused" linter complaint.
 _ = fmt_count
+
+
+METADATA = {
+    "id": "viz_bar_topn",
+    "label": "Bar top-N",
+    "description": "Displays the most frequent categories as horizontal bars.",
+    "category": "distribution",
+    "tags": ["bar", "horizontal", "top-n", "ranking", "categories"],
+    "icon": "bar-chart-horizontal",
+    "slots": [
+        {"name": "column", "label": "Categorical column", "accepts": "categorical"},
+    ],
+    "extras": [
+        {"name": "n", "label": "N", "type": "number", "default": 10, "min": 3, "max": 50},
+    ],
+    "supports_filter": True,
+    "filter_hint": "Click on a bar to filter by that category.",
+}
+
+apply = bar_topn

@@ -66,14 +66,15 @@ function CompatBody({ data }: { data: JoinCompatResponse }) {
   const universe = Math.max(data.primary.distinct_keys, data.secondary.distinct_keys, 1);
   const pct = Math.round((data.overlap.matching_keys / universe) * 100);
 
-  const tone: "good" | "warn" | "bad" =
-    !data.compatible ? "bad" : data.warnings.length > 0 || pct < 30 ? "warn" : "good";
+  const tone: "good" | "warn" | "bad" = !data.compatible
+    ? "bad"
+    : data.warnings.length > 0 || pct < 30
+      ? "warn"
+      : "good";
 
   // Hide warnings that just restate what the header already says — e.g. the
   // backend's "No overlapping keys" message is redundant with the red header.
-  const warnings = data.warnings.filter(
-    (w) => !/^No overlapping keys/i.test(w),
-  );
+  const warnings = data.warnings.filter((w) => !/^No overlapping keys/i.test(w));
 
   return (
     <div

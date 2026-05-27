@@ -128,6 +128,45 @@ class ErrorResponse(BaseModel):
     detail: str
 
 
+# ---------- Viz catalog ----------
+
+
+class VizSlotModel(BaseModel):
+    name: str
+    label: str
+    accepts: str
+    multiple: bool = False
+    optional: bool = False
+
+
+class VizExtraModel(BaseModel):
+    name: str
+    label: str
+    type: str
+    default: Any | None = None
+    options: list[str] | None = None
+    min: int | float | None = None
+    max: int | float | None = None
+    step: int | float | None = None
+
+
+class VizChartModel(BaseModel):
+    id: str
+    label: str
+    description: str
+    category: str
+    tags: list[str]
+    icon: str
+    slots: list[VizSlotModel]
+    extras: list[VizExtraModel]
+    supports_filter: bool = False
+    filter_hint: str = ""
+
+
+class VizCatalogResponse(BaseModel):
+    charts: list[VizChartModel]
+
+
 # ---------- Secondary datasets / Joins ----------
 
 

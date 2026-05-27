@@ -90,3 +90,23 @@ def _empty(title_text: str, subtitle: str) -> dict:
             },
         }],
     }
+
+
+METADATA = {
+    "id": "viz_histogram",
+    "label": "Histogram",
+    "description": "Shows the frequency distribution of a single numeric column.",
+    "category": "distribution",
+    "tags": ["histogram", "distribution", "frequency", "bins", "numeric"],
+    "icon": "bar-chart-3",
+    "slots": [
+        {"name": "column", "label": "Numeric column", "accepts": "numeric"},
+    ],
+    "extras": [
+        {"name": "bins", "label": "Bins", "type": "number", "default": 30, "min": 2, "max": 200},
+    ],
+    "supports_filter": True,
+    "filter_hint": "Click on a bar to filter by that bin.",
+}
+
+apply = histogram
