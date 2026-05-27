@@ -13,15 +13,17 @@ import { SimpleTooltip } from "@/components/ui/Tooltip";
 import { Label } from "@/components/ui/Label";
 import { NodeActions } from "@/components/whiteboard/nodes/NodeActions";
 import { useVizCatalog } from "@/hooks/api/useVizCatalog";
+import { useNodeAutoResize } from "@/hooks/useNodeAutoResize";
 import { buildInteractiveSpec } from "@/utils/charts";
 import type { ChartCellData } from "@/types/notebook";
 import type { MapPayload } from "@/types/execution";
 
-export const ChartNode = memo(function ChartNode({ data }: NodeProps) {
+export const ChartNode = memo(function ChartNode({ id, data }: NodeProps) {
   const cell = data as unknown as ChartCellData;
   const echartsRef = useRef<ReactECharts>(null);
   const deleteSubtree = useNotebookStore((s) => s.deleteSubtree);
   const setStoredTimelineRange = useNotebookStore((s) => s.setChartTimelineRange);
+  const containerRef = useNodeAutoResize(id);
 
   const { filterHint, setFilterHint, timelineRange, setTimelineRange, applyFilter, filtering } =
     useChartFiltering(cell.id, cell.opId, cell.timelineRange);
@@ -61,7 +63,7 @@ export const ChartNode = memo(function ChartNode({ data }: NodeProps) {
   const filterInstruction = catalog?.charts.find((c) => c.id === cell.opId)?.filter_hint;
 
   return (
-    <div className="w-[920px]">
+    <div ref={containerRef} className="w-[920px]">
       <Handle
         type="target"
         position={Position.Top}

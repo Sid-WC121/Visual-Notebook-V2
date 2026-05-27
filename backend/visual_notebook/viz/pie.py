@@ -22,7 +22,11 @@ def pie(df: pl.DataFrame, params: dict) -> dict:
     except (ValueError, TypeError):
         n = 5
 
-    raw = df.select([col]).drop_nulls()
+    # Cast the category column to Utf8 right away — otherwise an Int64
+    # column can't host the "Other" label literal we append below, which
+    # would crash with `TypeError: unexpected value … found value of type
+    # String: "Other"`. We also need it as string for the chart legend.
+    raw = df.select(pl.col(col).cast(pl.Utf8).alias(col)).drop_nulls()
     total = len(df)
     plotted = len(raw)
     dropped = total - plotted
@@ -33,10 +37,10 @@ def pie(df: pl.DataFrame, params: dict) -> dict:
         .len(name="count")
         .sort("count", descending=True)
     )
-    
+
     # take top N
     top = counts.head(n)
-    
+
     # sum the rest for 'Other' if there are more categories
     if len(counts) > n:
         other_count = counts.tail(len(counts) - n).select(pl.col("count").sum()).item()

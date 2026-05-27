@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { useColumnStats } from "@/hooks/api/useColumnStats";
 import type { OperationDef } from "@/types/operations";
-import type { Condition } from "@/components/ui/builders/ConditionGroupsBuilder";
+
+type Condition = { column: string; operator: string; value: unknown };
 
 function buildInitialValues(op: OperationDef) {
   const init: Record<string, unknown> = {};
@@ -11,8 +12,7 @@ function buildInitialValues(op: OperationDef) {
       p.kind === "multi_values_from_column" ||
       p.kind === "columns_multi" ||
       p.kind === "columns_numeric_multi" ||
-      p.kind === "multi_agg" ||
-      p.kind === "condition_groups"
+      p.kind === "multi_agg"
     )
       init[p.name] = [];
     else init[p.name] = "";
@@ -151,6 +151,7 @@ export function useOpForm(op: OperationDef, stateId: string) {
     const val = values[p.name];
     if (p.kind === "columns_numeric_multi") return Array.isArray(val) && val.length > 0;
     if (p.kind === "multi_agg") return Array.isArray(val) && val.length > 0;
+
     if (p.kind === "condition_groups") {
       if (!Array.isArray(val) || val.length === 0) return false;
       // At least one group must have at least one fully-filled condition.

@@ -566,7 +566,7 @@ class Controller:
                         else:
                             source_state_id = previous_source_state_id
 
-                    if source_state_id and op_id and params:
+                    if source_state_id and op_id is not None and params is not None:
                         try:
                             res = self.execute(op_id, params, from_state_id=source_state_id)
                             if res["kind"] == "viz":
@@ -591,8 +591,28 @@ class Controller:
                                 )
                                 previous_source_state_id = source_state_id
                         except Exception:  # noqa: BLE001
-                            if version < 2 and "spec" in cell:
+                            # Keep the cell visible even if regeneration fails
+                            # (e.g. the dataset has changed shape between
+                            # export and import). The frontend will show an
+                            # error placeholder rather than the cell silently
+                            # vanishing from the imported notebook.
+                            if "spec" in cell:
                                 restored_cells.append(cell)
+                            else:
+                                restored_cells.append(
+                                    {
+                                        "id": cell.get("id") or str(uuid.uuid4()),
+                                        "type": "chart",
+                                        "opId": op_id,
+                                        "opParams": params,
+                                        "spec": {},
+                                        "sourceStateId": source_state_id,
+                                        "lineage": ["(failed to restore)"],
+                                        "timelineRange": cell.get("timelineRange"),
+                                        "position": _resolve_position(cell, index),
+                                        "parentId": cell.get("parentId"),
+                                    }
+                                )
 
             # For legacy notebooks without a `parentId`, build the parent
             # link from the state-tree's natural lineage so the whiteboard

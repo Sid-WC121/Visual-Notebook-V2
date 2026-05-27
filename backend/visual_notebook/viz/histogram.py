@@ -26,11 +26,25 @@ def histogram(df: pl.DataFrame, params: dict) -> dict:
     raw = df.get_column(column)
     nulls = int(raw.null_count())
     values = raw.drop_nulls().to_numpy()
+    # Polars `null` ≠ float NaN — `drop_nulls()` removes the former but
+    # NaN survives. `np.histogram` then crashes with "autodetected range
+    # of [nan, nan] is not finite". Strip them manually.
+    if values.dtype.kind == "f":
+        values = values[~np.isnan(values)]
     if values.size == 0:
         return _empty(f"Histogram of {column}", "no values")
 
     counts, edges = np.histogram(values, bins=bins)
-    labels = [f"{fmt_num(edges[i])} – {fmt_num(edges[i + 1])}" for i in range(bins)]
+    # Short axis labels = lower edge of each bin only ("1.0", "1.8", "2.6",
+    # …). The full range stays in the tooltip via `_binEdges` so the user
+    # can still read "1.0 – 1.8" on hover. Long "X – Y" labels here made
+    # axes unreadable on narrow chart widths.
+    labels = [fmt_num(edges[i]) for i in range(bins)]
+    # Full ranges, used by the frontend's tooltip formatter (see
+    # `buildInteractiveSpec` in utils/charts.ts).
+    bin_ranges = [
+        f"{fmt_num(edges[i])} – {fmt_num(edges[i + 1])}" for i in range(bins)
+    ]
 
     subtitle_parts = [
         f"{bins} bins",
@@ -42,17 +56,29 @@ def histogram(df: pl.DataFrame, params: dict) -> dict:
     return {
         "title": title(f"Histogram of {column}", " · ".join(subtitle_parts)),
         "grid": base_grid(has_subtitle=True),
-        "tooltip": {**base_tooltip(), "trigger": "axis"},
+        # Tooltip shows the full bin range ("1.0 – 1.8") even though the
+        # axis label is just the lower edge — fmt by index.
+        "tooltip": {
+            **base_tooltip(),
+            "trigger": "axis",
+            "axisPointer": {"type": "shadow"},
+        },
         "xAxis": {
             "type": "category",
             "data": labels,
-            **axis_name(column, gap=46),
+            **axis_name(column, gap=44),
             "axisLabel": {
-                "interval": _label_interval(bins),
-                "rotate": 30,
+                # Short numeric labels ("1.0", "1.8", ...) don't normally
+                # overlap; rotate slightly so they still feel like a number
+                # line. `hideOverlap` is the safety net if the user picks
+                # a very high bin count on a narrow chart.
+                "interval": "auto",
+                "hideOverlap": True,
+                "rotate": 0,
                 "color": "#64748b",
                 "fontSize": 10,
                 "fontFamily": SANS,
+                "margin": 10,
             },
             **{k: v for k, v in axis_style().items() if k != "axisLabel"},
         },
@@ -68,13 +94,9 @@ def histogram(df: pl.DataFrame, params: dict) -> dict:
             "barCategoryGap": "12%",
         }],
         "_binEdges": edges.tolist(),
+        "_binRanges": bin_ranges,
         "_column": column,
     }
-
-
-def _label_interval(bins: int) -> int:
-    """Show roughly 12 axis labels max — skip every Nth for higher bin counts."""
-    return max(0, bins // 12)
 
 
 def _empty(title_text: str, subtitle: str) -> dict:

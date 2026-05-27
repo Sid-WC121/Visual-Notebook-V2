@@ -35,11 +35,11 @@ export function NodeActions({ nodeId }: { nodeId: string }) {
           <AlignVerticalSpaceAround size={13} />
         </button>
       </SimpleTooltip>
-      <SimpleTooltip content="Enter notebook-scroll mode on this chain">
+      <SimpleTooltip content="Enter chain focus mode">
         <button
           onClick={() => enter(nodeId)}
           className="text-[11px] text-textmute hover:text-accent transition-colors flex items-center justify-center h-6 w-6 rounded-md hover:bg-accent50 shrink-0"
-          aria-label="Enter notebook scroll mode"
+          aria-label="Enter chain focus mode"
         >
           <ScrollText size={13} />
         </button>

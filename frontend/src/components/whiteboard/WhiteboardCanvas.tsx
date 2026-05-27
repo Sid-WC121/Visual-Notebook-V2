@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import {
   ReactFlow,
   ReactFlowProvider,
-  Controls,
   MarkerType,
   Panel,
   useReactFlow,
@@ -14,7 +13,6 @@ import {
 import "@xyflow/react/dist/style.css";
 import { useNotebookStore, GRID } from "@/store/notebook";
 import { useUiStore } from "@/store/ui";
-import { useFocusChain } from "@/hooks/useFocusChain";
 import { TableNode } from "@/components/whiteboard/nodes/TableNode";
 import { ChartNode } from "@/components/whiteboard/nodes/ChartNode";
 import { TextNode } from "@/components/whiteboard/nodes/TextNode";
@@ -41,6 +39,11 @@ type ReactFlowActions = {
   fitView: (opts?: { duration?: number }) => void;
   setCenter: (x: number, y: number, opts?: { zoom?: number; duration?: number }) => void;
   getNode: (id: string) => { position: { x: number; y: number } } | undefined;
+  getViewport: () => { x: number; y: number; zoom: number };
+  setViewport: (
+    viewport: { x: number; y: number; zoom: number },
+    opts?: { duration?: number },
+  ) => Promise<boolean>;
 };
 
 type ContextMenuState = { x: number; y: number; nodeId: string | null };
@@ -51,10 +54,79 @@ function ReactFlowBridge({
 }: {
   actionsRef: React.MutableRefObject<ReactFlowActions | null>;
 }) {
-  const { fitView, setCenter, getNode } = useReactFlow();
+  const { fitView, setCenter, getNode, getViewport, setViewport } = useReactFlow();
+
   useEffect(() => {
-    actionsRef.current = { fitView, setCenter, getNode } as ReactFlowActions;
-  }, [fitView, setCenter, getNode, actionsRef]);
+    actionsRef.current = {
+      fitView,
+      setCenter,
+      getNode,
+      getViewport,
+      setViewport,
+    } as ReactFlowActions;
+
+    return () => {
+      actionsRef.current = null;
+    };
+  }, [actionsRef, fitView, getNode, getViewport, setCenter, setViewport]);
+
+  return null;
+}
+
+const SCROLLABLE_OVERFLOW = /(auto|scroll|overlay)/;
+const WHEEL_INTERACTIVE_SELECTOR =
+  "input, textarea, select, [contenteditable='true'], .leaflet-container";
+
+function getNormalizedWheelDelta(e: WheelEvent) {
+  const multiplier = e.deltaMode === 1 ? 20 : 1;
+  let deltaX = e.deltaX * multiplier;
+  let deltaY = e.deltaY * multiplier;
+
+  if (e.shiftKey && Math.abs(deltaX) < Math.abs(deltaY)) {
+    deltaX = deltaY;
+    deltaY = 0;
+  }
+
+  return { deltaX, deltaY };
+}
+
+function canScrollAxis(el: HTMLElement, axis: "x" | "y", delta: number) {
+  if (Math.abs(delta) < 0.5) return false;
+
+  const scroll = axis === "x" ? el.scrollLeft : el.scrollTop;
+  const client = axis === "x" ? el.clientWidth : el.clientHeight;
+  const size = axis === "x" ? el.scrollWidth : el.scrollHeight;
+
+  if (size <= client) return false;
+  if (delta < 0) return scroll > 0;
+  return scroll + client < size - 1;
+}
+
+function canElementScrollWheel(el: HTMLElement, deltaX: number, deltaY: number) {
+  const style = window.getComputedStyle(el);
+  const canScrollX = SCROLLABLE_OVERFLOW.test(style.overflowX) && canScrollAxis(el, "x", deltaX);
+  const canScrollY = SCROLLABLE_OVERFLOW.test(style.overflowY) && canScrollAxis(el, "y", deltaY);
+
+  return canScrollX || canScrollY;
+}
+
+function getWheelScroller(
+  e: WheelEvent,
+  boundary: HTMLElement,
+  deltaX: number,
+  deltaY: number,
+): HTMLElement | null {
+  const target = e.target;
+  if (!(target instanceof Element)) return null;
+  if (target.closest(WHEEL_INTERACTIVE_SELECTOR)) return null;
+
+  let el: HTMLElement | null = target instanceof HTMLElement ? target : target.parentElement;
+
+  while (el && el !== boundary) {
+    if (canElementScrollWheel(el, deltaX, deltaY)) return el;
+    el = el.parentElement;
+  }
+
   return null;
 }
 
@@ -88,6 +160,14 @@ function cellsToNodes(cells: CellData[]): Node[] {
   });
 }
 
+// Edge styling — a thin slate-400 line with a small open-style arrowhead.
+// Heavier strokes were tested but felt visually noisy: the lineage tree
+// has lots of edges and a delicate hairline reads better than a bold one.
+// `Arrow` (open V) is lighter than `ArrowClosed` (filled triangle).
+const EDGE_STROKE = "#94a3b8";
+const EDGE_WIDTH = 1.5;
+const EDGE_MARKER_SIZE = 14;
+
 function cellsToEdges(cells: CellData[]): Edge[] {
   return cells
     .filter((c) => c.parentId !== null && c.type !== "text")
@@ -108,9 +188,16 @@ function cellsToEdges(cells: CellData[]): Edge[] {
         // "bezier" string isn't a registered edge type and was falling
         // back silently with a console warning on every render.
         type: "default",
-        style: { stroke: "#94a3b8", strokeWidth: 2 },
-        markerEnd: { type: MarkerType.ArrowClosed, color: "#94a3b8", width: 16, height: 16 },
+        style: { stroke: EDGE_STROKE, strokeWidth: EDGE_WIDTH },
+        markerEnd: {
+          type: MarkerType.Arrow,
+          color: EDGE_STROKE,
+          width: EDGE_MARKER_SIZE,
+          height: EDGE_MARKER_SIZE,
+          strokeWidth: 1.5,
+        },
         animated: false,
+        zIndex: 0,
       };
     });
 }
@@ -135,19 +222,15 @@ function WhiteboardCanvasInner() {
   const formatTree = useNotebookStore((s) => s.formatTree);
   const centerAndAlign = useNotebookStore((s) => s.centerAndAlign);
   const appendTextCell = useNotebookStore((s) => s.appendTextCell);
-
-  const focusedChain = useUiStore((s) => s.focusedChain);
-  const focusedIndex = useUiStore((s) => s.focusedIndex);
-  const { goTo } = useFocusChain();
-  const isFocusMode = focusedChain.length > 0;
+  // External "fit view" requests — currently fired after notebook import so
+  // the user sees the restored cells instead of stale viewport coords.
+  const fitViewRequestId = useUiStore((s) => s.fitViewRequestId);
 
   const [ghostPos, setGhostPos] = useState<{ x: number; y: number } | null>(null);
   const [dragPos, setDragPos] = useState<{ id: string; x: number; y: number } | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const actionsRef = useRef<ReactFlowActions | null>(null);
-  // Throttle wheel events: one "step" per ~280ms so trackpad inertia doesn't
-  // race through the whole chain in a single flick.
-  const lastWheelRef = useRef<number>(0);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
 
   const baseNodes = cellsToNodes(cells).map((n) =>
     dragPos?.id === n.id ? { ...n, position: { x: dragPos.x, y: dragPos.y } } : n,
@@ -227,27 +310,56 @@ function WhiteboardCanvasInner() {
 
   const closeMenu = useCallback(() => setContextMenu(null), []);
 
-  // Wheel-hijacker for notebook-scroll mode: convert wheel delta into a step
-  // forward/back along the focused chain. We listen on the wrapper (capture
-  // phase) so we beat ReactFlow's own internal wheel handler.
-  const wrapperRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (!isFocusMode) return;
     const el = wrapperRef.current;
     if (!el) return;
+
     const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) return;
+
+      const { deltaX, deltaY } = getNormalizedWheelDelta(e);
+      if (deltaX === 0 && deltaY === 0) return;
+
+      const wheelScroller = getWheelScroller(e, el, deltaX, deltaY);
+      if (wheelScroller) {
+        e.preventDefault();
+        e.stopPropagation();
+        wheelScroller.scrollBy({ left: deltaX, top: deltaY });
+        return;
+      }
+
+      const rf = actionsRef.current;
+      if (!rf) return;
+
       e.preventDefault();
       e.stopPropagation();
-      const now = performance.now();
-      if (now - lastWheelRef.current < 280) return;
-      const direction = e.deltaY > 0 ? 1 : -1;
-      lastWheelRef.current = now;
-      goTo(focusedIndex + direction, focusedChain);
+
+      const viewport = rf.getViewport();
+      void rf.setViewport({
+        x: viewport.x - deltaX,
+        y: viewport.y - deltaY,
+        zoom: viewport.zoom,
+      });
     };
+
     el.addEventListener("wheel", onWheel, { passive: false, capture: true });
     return () =>
       el.removeEventListener("wheel", onWheel, { capture: true } as EventListenerOptions);
-  }, [isFocusMode, focusedIndex, focusedChain, goTo]);
+  }, []);
+
+  // External "fit view" requests — currently fired after notebook import so
+  // the user sees the restored cells instead of stale viewport coords.
+  // We skip the first tick (id === 0) so this doesn't fight with ReactFlow's
+  // initial `fitView` prop on mount.
+  useEffect(() => {
+    if (fitViewRequestId === 0) return;
+    // Wait one frame so the newly-restored cells have a chance to render
+    // before we measure their bounding box.
+    const id = window.setTimeout(() => {
+      actionsRef.current?.fitView({ duration: 350 });
+    }, 100);
+    return () => window.clearTimeout(id);
+  }, [fitViewRequestId]);
 
   return (
     <div ref={wrapperRef} className="w-full h-full">
@@ -267,9 +379,9 @@ function WhiteboardCanvasInner() {
         minZoom={0.1}
         maxZoom={2}
         deleteKeyCode={null}
-        zoomOnScroll={!isFocusMode}
+        zoomOnScroll={false}
         panOnScroll={false}
-        zoomOnPinch={!isFocusMode}
+        zoomOnPinch
       >
         <ReactFlowBridge actionsRef={actionsRef} />
         <Panel position="top-right" className="!m-0">
@@ -278,7 +390,6 @@ function WhiteboardCanvasInner() {
         <Panel position="top-center" className="!m-0">
           <FocusChainHUD />
         </Panel>
-        <Controls position="bottom-left" />
         <Panel position="bottom-right" className="!m-3">
           <GraphMiniMap />
         </Panel>

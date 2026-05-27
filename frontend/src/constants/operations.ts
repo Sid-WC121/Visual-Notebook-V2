@@ -95,8 +95,6 @@ export const DATA_OP_ICONS: Record<string, React.ReactNode> = {
   rolling_window: React.createElement(Layers, { size: 14 }),
   pct_of_total: React.createElement(BetweenHorizontalEnd, { size: 14 }),
   rank: React.createElement(ArrowUpDown, { size: 14 }),
-  // Composite filter
-  filter_composite: React.createElement(Filter, { size: 14 }),
   // Join family
   join_inner: React.createElement(Combine, { size: 14 }),
   join_left: React.createElement(Link2, { size: 14 }),
