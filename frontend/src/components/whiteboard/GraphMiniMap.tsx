@@ -27,7 +27,7 @@ function colourFor(node: { type?: string; data?: unknown }): string {
 }
 
 export function GraphMiniMap() {
-  const { setCenter } = useReactFlow();
+  const { setCenter, getViewport } = useReactFlow();
 
   // Pull live nodes, edges, and transform from the xyflow store.
   const nodes = useStore((s) => s.nodes);
@@ -100,13 +100,17 @@ export function GraphMiniMap() {
   }, [transform, viewportWidth, viewportHeight]);
 
   // Pan handler: click a spot on the minimap → centre the canvas there.
+  // We deliberately preserve the user's current zoom level: by default
+  // setCenter() snaps zoom to ~1.0, which feels like a violent jump.
+  // The minimap is a *pan* affordance, not a zoom one.
   const handleClick = (e: React.MouseEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
     const fx = vbX + px * vbW;
     const fy = vbY + py * vbH;
-    setCenter(fx, fy, { duration: 250 });
+    const { zoom } = getViewport();
+    setCenter(fx, fy, { duration: 250, zoom });
   };
 
   return (

@@ -8,16 +8,18 @@ import { LineageTrail } from "@/components/ui/LineageTrail";
 import { SimpleTooltip } from "@/components/ui/Tooltip";
 import { Label } from "@/components/ui/Label";
 import { NodeActions } from "@/components/whiteboard/nodes/NodeActions";
+import { useNodeAutoResize } from "@/hooks/useNodeAutoResize";
 import { formatCount } from "@/utils/format";
 import type { TableCellData } from "@/types/notebook";
 
-export const TableNode = memo(function TableNode({ data }: NodeProps) {
+export const TableNode = memo(function TableNode({ id, data }: NodeProps) {
   const cell = data as unknown as TableCellData;
   const isRoot = cell.parentId === null;
   const deleteSubtree = useNotebookStore((s) => s.deleteSubtree);
+  const containerRef = useNodeAutoResize(id);
 
   return (
-    <div className="w-[920px]">
+    <div ref={containerRef} className="w-[920px]">
       <Handle type="target" position={Position.Top} id="top" className="!bg-slate-400 !w-2.5 !h-2.5" />
 
       <div className="flex flex-col">

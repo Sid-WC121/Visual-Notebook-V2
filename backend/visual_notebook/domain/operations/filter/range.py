@@ -18,10 +18,23 @@ def _filter_range(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
         right_column = (p.get("right_column") or "").strip()
         if compare_to != "column":
             right_column = ""
+        operator = p["operator"]
+        # Defensive: if comparing to a literal, the user must actually
+        # supply one. An empty / None `value` would otherwise become
+        # `pl.lit(None)` and silently drop all rows (Polars 3-valued
+        # logic: `col > NULL` is always NULL → filtered out).
+        if not right_column:
+            value = p.get("value")
+            if value is None or (isinstance(value, str) and value.strip() == ""):
+                raise ValueError("Pick a value to compare against.")
+            if operator == "between":
+                max_value = p.get("max_value")
+                if max_value is None or (isinstance(max_value, str) and max_value.strip() == ""):
+                    raise ValueError("Pick an upper bound for the 'between' filter.")
         expr = comparison_expr(
             lf,
             p["column"],
-            p["operator"],
+            operator,
             p.get("value"),
             right_column=right_column or None,
             max_value=p.get("max_value"),

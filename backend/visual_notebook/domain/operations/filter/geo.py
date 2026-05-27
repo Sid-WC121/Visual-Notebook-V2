@@ -34,8 +34,8 @@ OPS: list[Operation] = [
     Operation(
         "filter_geo_area", "Keep points in area (bounding box)", "Filter", "data",
         [
-            ParamSpec("lat_column", "column_numeric", "Latitude column"),
-            ParamSpec("lon_column", "column_numeric", "Longitude column"),
+            ParamSpec("lat_column", "column_geo_lat", "Latitude column"),
+            ParamSpec("lon_column", "column_geo_lon", "Longitude column"),
             ParamSpec("lat_min", "number", "Lat min"),
             ParamSpec("lat_max", "number", "Lat max"),
             ParamSpec("lon_min", "number", "Lon min"),

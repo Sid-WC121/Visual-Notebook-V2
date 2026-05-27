@@ -26,6 +26,11 @@ def histogram(df: pl.DataFrame, params: dict) -> dict:
     raw = df.get_column(column)
     nulls = int(raw.null_count())
     values = raw.drop_nulls().to_numpy()
+    # Polars `null` ≠ float NaN — `drop_nulls()` removes the former but
+    # NaN survives. `np.histogram` then crashes with "autodetected range
+    # of [nan, nan] is not finite". Strip them manually.
+    if values.dtype.kind == "f":
+        values = values[~np.isnan(values)]
     if values.size == 0:
         return _empty(f"Histogram of {column}", "no values")
 
