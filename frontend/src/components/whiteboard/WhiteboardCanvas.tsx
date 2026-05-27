@@ -13,8 +13,6 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useNotebookStore, GRID } from "@/store/notebook";
-import { useUiStore } from "@/store/ui";
-import { useFocusChain } from "@/hooks/useFocusChain";
 import { TableNode } from "@/components/whiteboard/nodes/TableNode";
 import { ChartNode } from "@/components/whiteboard/nodes/ChartNode";
 import { GhostNode } from "@/components/whiteboard/nodes/GhostNode";
@@ -39,24 +37,100 @@ type ReactFlowActions = {
   fitView: (opts?: { duration?: number }) => void;
   setCenter: (x: number, y: number, opts?: { zoom?: number; duration?: number }) => void;
   getNode: (id: string) => { position: { x: number; y: number } } | undefined;
+  getViewport: () => { x: number; y: number; zoom: number };
+  setViewport: (
+    viewport: { x: number; y: number; zoom: number },
+    opts?: { duration?: number },
+  ) => Promise<boolean>;
 };
 
 type ContextMenuState = { x: number; y: number; nodeId: string | null };
 
 // Bridge rendered inside <ReactFlow> to keep actions ref fresh.
-function ReactFlowBridge({ actionsRef }: { actionsRef: React.MutableRefObject<ReactFlowActions | null> }) {
-  const { fitView, setCenter, getNode } = useReactFlow();
-  actionsRef.current = { fitView, setCenter, getNode } as ReactFlowActions;
+function ReactFlowBridge({
+  actionsRef,
+}: {
+  actionsRef: React.MutableRefObject<ReactFlowActions | null>;
+}) {
+  const { fitView, setCenter, getNode, getViewport, setViewport } = useReactFlow();
+
+  useEffect(() => {
+    actionsRef.current = {
+      fitView,
+      setCenter,
+      getNode,
+      getViewport,
+      setViewport,
+    } as ReactFlowActions;
+
+    return () => {
+      actionsRef.current = null;
+    };
+  }, [actionsRef, fitView, getNode, getViewport, setCenter, setViewport]);
+
+  return null;
+}
+
+const SCROLLABLE_OVERFLOW = /(auto|scroll|overlay)/;
+const WHEEL_INTERACTIVE_SELECTOR =
+  "input, textarea, select, [contenteditable='true'], .leaflet-container";
+
+function getNormalizedWheelDelta(e: WheelEvent) {
+  const multiplier = e.deltaMode === 1 ? 20 : 1;
+  let deltaX = e.deltaX * multiplier;
+  let deltaY = e.deltaY * multiplier;
+
+  if (e.shiftKey && Math.abs(deltaX) < Math.abs(deltaY)) {
+    deltaX = deltaY;
+    deltaY = 0;
+  }
+
+  return { deltaX, deltaY };
+}
+
+function canScrollAxis(el: HTMLElement, axis: "x" | "y", delta: number) {
+  if (Math.abs(delta) < 0.5) return false;
+
+  const scroll = axis === "x" ? el.scrollLeft : el.scrollTop;
+  const client = axis === "x" ? el.clientWidth : el.clientHeight;
+  const size = axis === "x" ? el.scrollWidth : el.scrollHeight;
+
+  if (size <= client) return false;
+  if (delta < 0) return scroll > 0;
+  return scroll + client < size - 1;
+}
+
+function canElementScrollWheel(el: HTMLElement, deltaX: number, deltaY: number) {
+  const style = window.getComputedStyle(el);
+  const canScrollX = SCROLLABLE_OVERFLOW.test(style.overflowX) && canScrollAxis(el, "x", deltaX);
+  const canScrollY = SCROLLABLE_OVERFLOW.test(style.overflowY) && canScrollAxis(el, "y", deltaY);
+
+  return canScrollX || canScrollY;
+}
+
+function getWheelScroller(
+  e: WheelEvent,
+  boundary: HTMLElement,
+  deltaX: number,
+  deltaY: number,
+): HTMLElement | null {
+  const target = e.target;
+  if (!(target instanceof Element)) return null;
+  if (target.closest(WHEEL_INTERACTIVE_SELECTOR)) return null;
+
+  let el: HTMLElement | null = target instanceof HTMLElement ? target : target.parentElement;
+
+  while (el && el !== boundary) {
+    if (canElementScrollWheel(el, deltaX, deltaY)) return el;
+    el = el.parentElement;
+  }
+
   return null;
 }
 
 // Zoom the viewport onto a specific node using setCenter + calculated zoom.
 // More reliable than fitView({ nodes: [...] }) across ReactFlow versions.
-function zoomToNode(
-  rf: ReactFlowActions,
-  nodeId: string,
-  duration = 500,
-) {
+function zoomToNode(rf: ReactFlowActions, nodeId: string, duration = 500) {
   const node = rf.getNode(nodeId);
   if (!node) return;
   const container = document.querySelector(".react-flow");
@@ -129,18 +203,11 @@ function WhiteboardCanvasInner() {
   const formatTree = useNotebookStore((s) => s.formatTree);
   const centerAndAlign = useNotebookStore((s) => s.centerAndAlign);
 
-  const focusedChain = useUiStore((s) => s.focusedChain);
-  const focusedIndex = useUiStore((s) => s.focusedIndex);
-  const { goTo } = useFocusChain();
-  const isFocusMode = focusedChain.length > 0;
-
   const [ghostPos, setGhostPos] = useState<{ x: number; y: number } | null>(null);
   const [dragPos, setDragPos] = useState<{ id: string; x: number; y: number } | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const actionsRef = useRef<ReactFlowActions | null>(null);
-  // Throttle wheel events: one "step" per ~280ms so trackpad inertia doesn't
-  // race through the whole chain in a single flick.
-  const lastWheelRef = useRef<number>(0);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
 
   const baseNodes = cellsToNodes(cells).map((n) =>
     dragPos?.id === n.id ? { ...n, position: { x: dragPos.x, y: dragPos.y } } : n,
@@ -191,16 +258,13 @@ function WhiteboardCanvasInner() {
     [updateNodePosition, cells],
   );
 
-  const onNodeDrag = useCallback(
-    (_: React.MouseEvent, node: Node) => {
-      if (node.id === GHOST_ID) return;
-      setDragPos({ id: node.id, x: node.position.x, y: node.position.y });
-      const tx = Math.round(node.position.x / GRID.cellW) * GRID.cellW;
-      const ty = Math.round(node.position.y / GRID.cellH) * GRID.cellH;
-      setGhostPos({ x: tx, y: ty });
-    },
-    [],
-  );
+  const onNodeDrag = useCallback((_: React.MouseEvent, node: Node) => {
+    if (node.id === GHOST_ID) return;
+    setDragPos({ id: node.id, x: node.position.x, y: node.position.y });
+    const tx = Math.round(node.position.x / GRID.cellW) * GRID.cellW;
+    const ty = Math.round(node.position.y / GRID.cellH) * GRID.cellH;
+    setGhostPos({ x: tx, y: ty });
+  }, []);
 
   const onNodeDragStop = useCallback(() => {
     setGhostPos(null);
@@ -214,31 +278,51 @@ function WhiteboardCanvasInner() {
 
   const onPaneContextMenu = useCallback((e: React.MouseEvent | MouseEvent) => {
     e.preventDefault();
-    setContextMenu({ x: (e as React.MouseEvent).clientX, y: (e as React.MouseEvent).clientY, nodeId: null });
+    setContextMenu({
+      x: (e as React.MouseEvent).clientX,
+      y: (e as React.MouseEvent).clientY,
+      nodeId: null,
+    });
   }, []);
 
   const closeMenu = useCallback(() => setContextMenu(null), []);
 
-  // Wheel-hijacker for notebook-scroll mode: convert wheel delta into a step
-  // forward/back along the focused chain. We listen on the wrapper (capture
-  // phase) so we beat ReactFlow's own internal wheel handler.
-  const wrapperRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (!isFocusMode) return;
     const el = wrapperRef.current;
     if (!el) return;
+
     const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) return;
+
+      const { deltaX, deltaY } = getNormalizedWheelDelta(e);
+      if (deltaX === 0 && deltaY === 0) return;
+
+      const wheelScroller = getWheelScroller(e, el, deltaX, deltaY);
+      if (wheelScroller) {
+        e.preventDefault();
+        e.stopPropagation();
+        wheelScroller.scrollBy({ left: deltaX, top: deltaY });
+        return;
+      }
+
+      const rf = actionsRef.current;
+      if (!rf) return;
+
       e.preventDefault();
       e.stopPropagation();
-      const now = performance.now();
-      if (now - lastWheelRef.current < 280) return;
-      const direction = e.deltaY > 0 ? 1 : -1;
-      lastWheelRef.current = now;
-      goTo(focusedIndex + direction, focusedChain);
+
+      const viewport = rf.getViewport();
+      void rf.setViewport({
+        x: viewport.x - deltaX,
+        y: viewport.y - deltaY,
+        zoom: viewport.zoom,
+      });
     };
+
     el.addEventListener("wheel", onWheel, { passive: false, capture: true });
-    return () => el.removeEventListener("wheel", onWheel, { capture: true } as EventListenerOptions);
-  }, [isFocusMode, focusedIndex, focusedChain, goTo]);
+    return () =>
+      el.removeEventListener("wheel", onWheel, { capture: true } as EventListenerOptions);
+  }, []);
 
   return (
     <div ref={wrapperRef} className="w-full h-full">
@@ -258,9 +342,9 @@ function WhiteboardCanvasInner() {
         minZoom={0.1}
         maxZoom={2}
         deleteKeyCode={null}
-        zoomOnScroll={!isFocusMode}
+        zoomOnScroll={false}
         panOnScroll={false}
-        zoomOnPinch={!isFocusMode}
+        zoomOnPinch
       >
         <ReactFlowBridge actionsRef={actionsRef} />
         <Panel position="top-right" className="!m-0">

@@ -70,3 +70,5 @@ CLAUDE.md
 skills-lock.json
 
 .gitignore
+
+yellow_nyc_1m.csv

@@ -41,9 +41,7 @@ function buildChain(cells: CellData[], cellId: string): { chain: string[]; index
 }
 
 /**
- * `enter(cellId)` puts the user in notebook-scroll mode anchored on a cell.
- * Caller is responsible for wiring the actual wheel listener (lives in
- * WhiteboardCanvas because that's where ReactFlow swallows wheel events).
+ * `enter(cellId)` puts the user in chain focus mode anchored on a cell.
  */
 export function useFocusChain() {
   const cells = useNotebookStore((s) => s.cells);
@@ -54,7 +52,7 @@ export function useFocusChain() {
     (cellId: string) => {
       const { chain, index } = buildChain(cells, cellId);
       if (chain.length <= 1) {
-        // Single-node "chain" — no point in entering scroll mode.
+        // Single-node "chain" — no point in entering focus mode.
         return;
       }
       enterFocusChain(chain, index);
