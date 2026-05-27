@@ -156,6 +156,14 @@ function cellsToNodes(cells: CellData[]): Node[] {
   }));
 }
 
+// Edge styling — a thin slate-400 line with a small open-style arrowhead.
+// Heavier strokes were tested but felt visually noisy: the lineage tree
+// has lots of edges and a delicate hairline reads better than a bold one.
+// `Arrow` (open V) is lighter than `ArrowClosed` (filled triangle).
+const EDGE_STROKE = "#94a3b8";
+const EDGE_WIDTH = 1.5;
+const EDGE_MARKER_SIZE = 14;
+
 function cellsToEdges(cells: CellData[]): Edge[] {
   return cells
     .filter((c) => c.parentId !== null)
@@ -176,9 +184,16 @@ function cellsToEdges(cells: CellData[]): Edge[] {
         // "bezier" string isn't a registered edge type and was falling
         // back silently with a console warning on every render.
         type: "default",
-        style: { stroke: "#94a3b8", strokeWidth: 2 },
-        markerEnd: { type: MarkerType.ArrowClosed, color: "#94a3b8", width: 16, height: 16 },
+        style: { stroke: EDGE_STROKE, strokeWidth: EDGE_WIDTH },
+        markerEnd: {
+          type: MarkerType.Arrow,
+          color: EDGE_STROKE,
+          width: EDGE_MARKER_SIZE,
+          height: EDGE_MARKER_SIZE,
+          strokeWidth: 1.5,
+        },
         animated: false,
+        zIndex: 0,
       };
     });
 }

@@ -3,10 +3,6 @@ import { MultiSelect } from "@/components/ui/MultiSelect";
 import { Label } from "@/components/ui/Label";
 import { INPUT_CLASSES } from "@/constants/ui";
 import { MultiAggBuilder, type AggSpec } from "@/components/ui/builders/MultiAggBuilder";
-import {
-  ConditionGroupsBuilder,
-  type Condition,
-} from "@/components/ui/builders/ConditionGroupsBuilder";
 import type { ParamSpec } from "@/types/operations";
 import type { ColumnType } from "@/types/schema";
 
@@ -36,9 +32,7 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
     spec.kind === "column_categorical_optional" ||
     spec.kind === "column_temporal" ||
     spec.kind === "column_numeric_optional" ||
-    spec.kind === "column_optional" ||
-    spec.kind === "column_geo_lat" ||
-    spec.kind === "column_geo_lon"
+    spec.kind === "column_optional"
   ) {
     const optional =
       spec.kind === "column_numeric_optional" ||
@@ -48,7 +42,6 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
       spec.kind === "column_numeric_optional" && spec.name === "value"
         ? "(None - count rows)"
         : "(None)";
-    const isGeo = spec.kind === "column_geo_lat" || spec.kind === "column_geo_lon";
     const filter = (t: ColumnType) => {
       if (spec.kind === "column" || spec.kind === "column_optional") return true;
       if (spec.kind === "column_numeric" || spec.kind === "column_numeric_optional")
@@ -57,8 +50,6 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
       if (spec.kind === "column_categorical" || spec.kind === "column_categorical_optional")
         return t === "categorical" || t === "boolean";
       if (spec.kind === "column_temporal") return t === "temporal";
-      if (spec.kind === "column_geo_lat") return t === "geo_lat";
-      if (spec.kind === "column_geo_lon") return t === "geo_lon";
       return true;
     };
     const opts = schema.filter((c) => filter(c.type));
@@ -87,13 +78,6 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
             </option>
           ))}
         </select>
-        {isGeo && opts.length === 0 && (
-          <p className="text-[11px] text-textmute leading-snug">
-            No {spec.kind === "column_geo_lat" ? "latitude" : "longitude"}-tagged
-            columns. Use <span className="font-mono">Data → Mark as coordinate</span>{" "}
-            to tag a numeric column first.
-          </p>
-        )}
       </div>
     );
   }
@@ -249,16 +233,6 @@ export function Field({ spec, value, onChange, schema, colStats, parentType }: F
       <MultiAggBuilder
         label={spec.label}
         value={value as AggSpec[] | undefined}
-        onChange={(v) => onChange(v)}
-        schema={schema}
-      />
-    );
-  }
-  if (spec.kind === "condition_groups") {
-    return (
-      <ConditionGroupsBuilder
-        label={spec.label}
-        value={value as Condition[][] | undefined}
         onChange={(v) => onChange(v)}
         schema={schema}
       />

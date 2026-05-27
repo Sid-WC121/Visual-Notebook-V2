@@ -4,6 +4,7 @@ import { formatCount } from "@/utils/format";
 import { useNotebookStore } from "@/store/notebook";
 import { Download, Upload, Save } from "lucide-react";
 import { Button, ButtonProgress } from "@/components/ui/Button";
+import { BranchLabLogo } from "@/components/ui/BranchLabLogo";
 import { useNotebookExport, useBatchExportCSV } from "@/hooks/api/useNotebookIO";
 
 export interface HeaderProps {
@@ -40,8 +41,8 @@ export function Header({ totalRows }: HeaderProps) {
         </div>
       )}
       <div className="flex items-center gap-2.5">
-        <div className="w-2.5 h-2.5 rounded-xs bg-accent" />
-        <h1 className="text-[15px] font-semibold tracking-tight">Visual Notebook</h1>
+        <BranchLabLogo className="h-6 w-6" />
+        <h1 className="text-[15px] font-semibold tracking-tight">BranchLab</h1>
       </div>
 
       <div className="flex items-center gap-3 font-mono text-[12px] text-textdim">

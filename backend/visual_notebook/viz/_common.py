@@ -97,7 +97,15 @@ def base_tooltip() -> dict:
 def axis_style() -> dict:
     return {
         "axisLine": {"lineStyle": {"color": AXIS}},
-        "axisLabel": {"color": TEXT_DIM, "fontSize": 11, "fontFamily": SANS},
+        # `hideOverlap` lets ECharts drop labels that would otherwise crash
+        # into each other on narrow chart widths — much nicer than a hard
+        # `interval` setting which is wrong as soon as the container resizes.
+        "axisLabel": {
+            "color": TEXT_DIM,
+            "fontSize": 11,
+            "fontFamily": SANS,
+            "hideOverlap": True,
+        },
         "axisTick": {"lineStyle": {"color": AXIS}},
         "splitLine": {"lineStyle": {"color": GRID, "opacity": 1}},
     }

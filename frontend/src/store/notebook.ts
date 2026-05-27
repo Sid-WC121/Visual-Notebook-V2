@@ -14,7 +14,11 @@ import type {
 const TABLE_NODE_WIDTH = 920;
 const NODE_HEIGHT = 560;
 const H_GAP = 20;
-const V_GAP = 10;
+// Vertical gap between rows on the grid. Has to be tall enough for the
+// connecting arrow to be clearly visible — at 10px the bezier curve was
+// being clipped by the marker arrowhead, which made edges look like just
+// two disconnected dots in some screenshots.
+const V_GAP = 120;
 
 export const GRID = {
   cellW: TABLE_NODE_WIDTH + H_GAP,

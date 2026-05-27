@@ -3,6 +3,26 @@ import type { FilterOp } from "@/types/charts";
 type SpecTransformer = (spec: Record<string, unknown>) => Record<string, unknown>;
 
 const INTERACTIVE_SPECS: Record<string, SpecTransformer> = {
+  // The histogram axis only shows the lower edge of each bin (e.g. "1.0",
+  // "1.8" …) to avoid label overlap on narrow chart widths. The full
+  // "1.0 – 1.8" range is restored here in the tooltip so the user still
+  // sees both edges on hover.
+  viz_histogram: (spec) => {
+    const ranges = (spec._binRanges as string[] | undefined) ?? [];
+    return {
+      ...spec,
+      tooltip: {
+        ...((spec.tooltip as Record<string, unknown>) ?? {}),
+        formatter: (params: unknown) => {
+          const arr = Array.isArray(params) ? params : [params];
+          const head = arr[0] as { dataIndex?: number; value?: number } | undefined;
+          if (!head || head.dataIndex === undefined) return "";
+          const range = ranges[head.dataIndex] ?? "";
+          return `<b>${range}</b><br/>count: ${head.value}`;
+        },
+      },
+    };
+  },
   viz_scatter: (spec) => ({
     ...spec,
     brush: {

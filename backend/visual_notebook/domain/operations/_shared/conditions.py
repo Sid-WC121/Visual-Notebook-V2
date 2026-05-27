@@ -1,10 +1,7 @@
-"""Single conditions and AND/OR group expressions.
+"""Single conditions used by filter_range / case_when / derive_conditional_value.
 
-These build the Polars `Expr` for one row of a comparison form
-(`column OP value` or `column OP column`) and for the nested
-`(c1 AND c2 …) OR (c3 …)` structure used by `filter_composite`.
-
-Shared by `filter_range`, `filter_composite`, and `derive_conditional_value`.
+Builds the Polars `Expr` for one row of a comparison form
+(`column OP value` or `column OP column`).
 """
 
 from __future__ import annotations
@@ -74,7 +71,7 @@ def comparison_expr(
 def build_condition_expr(lf: pl.LazyFrame, cond: dict) -> pl.Expr:
     """Build a comparison expr from a `{column, operator, value}` dict.
 
-    Used by the composite-filter builder and case_when-style ops.
+    Used by case_when-style ops.
     """
     column = (cond.get("column") or "").strip()
     if not column:
@@ -82,27 +79,3 @@ def build_condition_expr(lf: pl.LazyFrame, cond: dict) -> pl.Expr:
     operator = (cond.get("operator") or "=").strip()
     raw_value = cond.get("value")
     return comparison_expr(lf, column, operator, raw_value)
-
-
-def build_groups_expr(lf: pl.LazyFrame, groups: list) -> pl.Expr:
-    """Compose `(c1 AND c2 …) OR (c3 AND c4 …) OR …` from `Condition[][]`.
-
-    Used by `filter_composite`.
-    """
-    group_exprs: list[pl.Expr] = []
-    for group in groups or []:
-        conds = list(group or [])
-        if not conds:
-            continue
-        and_expr: pl.Expr | None = None
-        for cond in conds:
-            expr = build_condition_expr(lf, cond)
-            and_expr = expr if and_expr is None else and_expr & expr
-        if and_expr is not None:
-            group_exprs.append(and_expr)
-    if not group_exprs:
-        raise ValueError("All condition groups were empty.")
-    final = group_exprs[0]
-    for e in group_exprs[1:]:
-        final = final | e
-    return final

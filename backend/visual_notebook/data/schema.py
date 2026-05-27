@@ -25,7 +25,7 @@ class ColumnStats:
 
 
 def infer_schema(lf: pl.LazyFrame) -> dict[str, ColumnType]:
-    return {name: classify(dt, name) for name, dt in lf.collect_schema().items()}
+    return {name: classify(dt) for name, dt in lf.collect_schema().items()}
 
 
 def schema_with_dtypes(lf: pl.LazyFrame) -> list[dict[str, str]]:
@@ -33,7 +33,7 @@ def schema_with_dtypes(lf: pl.LazyFrame) -> list[dict[str, str]]:
     out: list[dict[str, str]] = []
     for name, dt in lf.collect_schema().items():
         out.append(
-            {"name": name, "type": classify(dt, name).value, "dtype": str(dt)}
+            {"name": name, "type": classify(dt).value, "dtype": str(dt)}
         )
     return out
 
@@ -45,10 +45,10 @@ def column_stats(lf: pl.LazyFrame, column: str) -> ColumnStats:
         raise KeyError(f"Column not in schema: {column!r}")
 
     dtype = schema[column]
-    ctype = classify(dtype, column)
+    ctype = classify(dtype)
     col = pl.col(column)
 
-    if ctype in (ColumnType.NUMERIC, ColumnType.TEMPORAL, ColumnType.GEO_LAT, ColumnType.GEO_LON):
+    if ctype in (ColumnType.NUMERIC, ColumnType.TEMPORAL):
         row = lf.select(
             col.min().alias("min"),
             col.max().alias("max"),

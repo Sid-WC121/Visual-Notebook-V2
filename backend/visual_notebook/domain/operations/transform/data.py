@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import polars as pl
 
-from visual_notebook.data.types import GEO_LAT_SUFFIX, GEO_LON_SUFFIX
-
 from .._shared import (
     new_column_name,
     parse_for_dtype,
@@ -65,41 +63,12 @@ _DTYPE_MAP: dict[str, pl.DataType] = {
     "Datetime": pl.Datetime,
 }
 
-# Pseudo-dtypes — they ALSO cast to Float64 under the hood, but additionally
-# rename the column with the geo suffix so the schema classifier reports it
-# as `geo_lat` / `geo_lon` and the map viz picks it up. Keeping these in the
-# same Cast dropdown means users find them next to the other type options
-# instead of having to discover a separate `mark_as_geo` op.
-_GEO_TARGETS: dict[str, str] = {
-    "Latitude (geo)": GEO_LAT_SUFFIX,
-    "Longitude (geo)": GEO_LON_SUFFIX,
-}
-
 
 def _cast_column(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     schema = lf.collect_schema()
     col = p["column"]
     require_column(schema, col)
     target = p.get("target_dtype")
-
-    if target in _GEO_TARGETS:
-        suffix = _GEO_TARGETS[target]
-        # Drop the other geo suffix first so re-casting lat→lon flips cleanly
-        # instead of producing `foo__lat__lon`.
-        base = col
-        for s in (GEO_LAT_SUFFIX, GEO_LON_SUFFIX):
-            if base.endswith(s):
-                base = base[: -len(s)]
-                break
-        new_name = f"{base}{suffix}"
-        if new_name == col:
-            return lf.with_columns(pl.col(col).cast(pl.Float64, strict=False))
-        if new_name in schema:
-            raise ValueError(f"Column {new_name!r} already exists — rename it first.")
-        return lf.with_columns(
-            pl.col(col).cast(pl.Float64, strict=False).alias(new_name),
-        ).drop(col)
-
     if target not in _DTYPE_MAP:
         raise ValueError(f"Unknown target type: {target!r}")
     target_dtype = _DTYPE_MAP[target]
@@ -179,53 +148,6 @@ def _sample_rows(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
     else:
         raise ValueError(f"Unknown sample method: {method!r}")
     return sampled.lazy()
-
-
-# ---------- Mark as geographic coordinate ----------
-
-
-def _mark_as_geo(lf: pl.LazyFrame, p: dict) -> pl.LazyFrame:
-    """Tag a numeric column as a geographic latitude / longitude.
-
-    We don't have a native Polars dtype for this, so we encode the
-    classification in the column name via a known suffix. The schema
-    classifier picks the suffix up and reports the column with the
-    `geo_lat` / `geo_lon` column type, which the map viz uses for its
-    field selector.
-
-    If the user provides a `new_name`, we respect it (and add the
-    suffix). Otherwise we derive a name from the source column,
-    collapsing common geo prefixes/suffixes so e.g. tagging `latitude`
-    yields `latitude__lat`, not `latitude_thing__lat`.
-    """
-    schema = lf.collect_schema()
-    col = p["column"]
-    require_column(schema, col)
-    if not schema[col].is_numeric():
-        raise ValueError(f"{col!r} must be numeric to mark as a coordinate.")
-    kind = (p.get("kind") or "lat").strip().lower()
-    if kind not in ("lat", "lon"):
-        raise ValueError("kind must be 'lat' or 'lon'.")
-    suffix = GEO_LAT_SUFFIX if kind == "lat" else GEO_LON_SUFFIX
-    # Idempotent: already tagged with the right suffix.
-    if col.endswith(suffix):
-        return lf
-
-    custom_name = (p.get("new_name") or "").strip()
-    if custom_name:
-        base = custom_name
-    else:
-        base = col
-    # Strip any existing geo suffix on the source/custom name so re-tagging
-    # doesn't produce `foo__lon__lat`.
-    for s in (GEO_LAT_SUFFIX, GEO_LON_SUFFIX):
-        if base.endswith(s):
-            base = base[: -len(s)]
-            break
-    new_name = f"{base}{suffix}"
-    if new_name != col and new_name in schema:
-        raise ValueError(f"Column {new_name!r} already exists — pick another base name.")
-    return lf.rename({col: new_name})
 
 
 # ---------- Recode values (label mapping) ----------
@@ -310,10 +232,7 @@ OPS: list[Operation] = [
             ParamSpec("column", "column", "Column"),
             ParamSpec(
                 "target_dtype", "enum", "Target type",
-                options=[
-                    "Int64", "Float64", "Utf8", "Boolean", "Date", "Datetime",
-                    "Latitude (geo)", "Longitude (geo)",
-                ],
+                options=["Int64", "Float64", "Utf8", "Boolean", "Date", "Datetime"],
                 default="Utf8",
             ),
         ],
@@ -374,18 +293,5 @@ OPS: list[Operation] = [
         ],
         _recode_values,
         describe=lambda p: f"Label values in {p['column']}",
-    ),
-    Operation(
-        "mark_as_geo", "Mark as coordinate (lat / lon)", "Data", "data",
-        [
-            ParamSpec("column", "column_numeric", "Numeric column"),
-            ParamSpec("kind", "enum", "Coordinate", options=["lat", "lon"], default="lat"),
-            ParamSpec(
-                "new_name", "text_optional",
-                "New name (blank = derive from column)",
-            ),
-        ],
-        _mark_as_geo,
-        describe=lambda p: f"Mark {p['column']} as {p.get('kind', 'lat')}",
     ),
 ]

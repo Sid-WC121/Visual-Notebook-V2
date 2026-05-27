@@ -8,14 +8,7 @@ export interface FilterOp {
 export interface ChartSlot {
   name: string;
   label: string;
-  accepts:
-    | "numeric"
-    | "categorical"
-    | "temporal"
-    | "boolean"
-    | "geo_lat"
-    | "geo_lon"
-    | "any";
+  accepts: "numeric" | "categorical" | "temporal" | "boolean" | "any";
 }
 
 export interface ChartExtra {

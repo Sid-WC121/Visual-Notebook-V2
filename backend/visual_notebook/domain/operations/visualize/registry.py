@@ -123,8 +123,8 @@ OPS: list[Operation] = [
     Operation(
         "viz_map", "Map (lat / lon)", "Visualize", "viz",
         [
-            ParamSpec("lat", "column_geo_lat", "Latitude (geo-tagged)"),
-            ParamSpec("lon", "column_geo_lon", "Longitude (geo-tagged)"),
+            ParamSpec("lat", "column_numeric", "Latitude"),
+            ParamSpec("lon", "column_numeric", "Longitude"),
         ],
         map_payload,
     ),

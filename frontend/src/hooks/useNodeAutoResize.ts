@@ -32,11 +32,20 @@ export function useNodeAutoResize(nodeId: string) {
     // Fire once on mount in case the node already finished laying out
     // before this effect ran (common for cached query data).
     updateNodeInternals(nodeId);
+    // Two delayed ticks catch the "content loaded after first paint" case
+    // where ResizeObserver hasn't yet noticed the size change (e.g. ECharts
+    // mounting, Leaflet tiles resolving, async TanStack Query data).
+    const t1 = window.setTimeout(() => updateNodeInternals(nodeId), 100);
+    const t2 = window.setTimeout(() => updateNodeInternals(nodeId), 500);
     const observer = new ResizeObserver(() => {
       updateNodeInternals(nodeId);
     });
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
   }, [nodeId, updateNodeInternals]);
 
   return ref;
